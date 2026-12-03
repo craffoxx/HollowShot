@@ -8,6 +8,14 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.5.0-beta", []string{
+		"60 handgemachte Artefakte mit eigener Spezialfähigkeit (gelb),",
+		"  z. B. Phönixfeder, Echostein, Totenglocke, Kristallherz, Sturmglas,",
+		"  Bienenkönigin, Ruhmesbanner, Würfelbecher und Schicksalsmaske.",
+		"300 Artefakte: jedes gibt es pur und in 4 Varianten mit Extra-Bonus.",
+		"Weiterspielen: dein Run wird zwischen den Ebenen gespeichert.",
+		"Sammlung zurückgesetzt, da alle Kugeln und Artefakte neu sind.",
+	}},
 	{"1.4.0-beta", []string{
 		"60 komplett verschiedene Kugel-Typen: 47 neue mit eigener Mechanik,",
 		"  z. B. Bumerang, Teleport, Trabant, Laser, Sägeblatt, Anker, Geschütz,",

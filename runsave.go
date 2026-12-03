@@ -1,0 +1,138 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+)
+
+// Run save: the current run is stored every time the door selection opens
+// (between levels). "WEITERSPIELEN" on the title screen continues from there.
+
+type runSlot struct {
+	ID, Lvl int
+}
+
+type runArt struct {
+	ID, N int
+}
+
+type RunSave struct {
+	Ver         int       `json:"ver"`
+	Floor       int       `json:"floor"`
+	Endless     bool      `json:"endless"`
+	Won         bool      `json:"won"`
+	Hearts      int       `json:"hearts"`
+	ExtraHearts int       `json:"extraHearts"`
+	Splitters   int       `json:"splitters"`
+	Loadout     []runSlot `json:"loadout"`
+	Sel         int       `json:"sel"`
+	Arts        []runArt  `json:"arts"`
+	Perm        []int     `json:"perm"`
+	TotalScore  float64   `json:"totalScore"`
+	Mined       int       `json:"mined"`
+	Shots       int       `json:"shots"`
+	Chests      int       `json:"chests"`
+	BossKills   int       `json:"bossKills"`
+	RunTime     float64   `json:"runTime"`
+	Rerolls     int       `json:"rerolls"`
+	BossSeen    []int     `json:"bossSeen"`
+	PendBonus   int       `json:"pendBonus"`
+	ShopDone    bool      `json:"shopDone"`
+}
+
+func runSavePath() string { return filepath.Join(filepath.Dir(savePath()), "run.json") }
+
+func (g *Game) saveRun() {
+	if g.tut != nil || g.noRunSave || g.hearts <= 0 {
+		return
+	}
+	r := RunSave{Ver: catalogVersion, Floor: g.floor, Endless: g.endless, Won: g.won, Hearts: g.hearts,
+		ExtraHearts: g.extraHearts, Splitters: g.splitters, Sel: g.sel, TotalScore: g.totalScore,
+		Mined: g.mined, Shots: g.shots, Chests: g.chests, BossKills: g.bossKills, RunTime: g.runTime,
+		Rerolls: g.rerolls, PendBonus: g.pendBonus, ShopDone: g.shopDone, Perm: g.perm[:]}
+	for _, sl := range g.loadout {
+		r.Loadout = append(r.Loadout, runSlot{sl.v.id, sl.lvl})
+	}
+	for _, st := range g.arts {
+		r.Arts = append(r.Arts, runArt{st.a.id, st.n})
+	}
+	for k := range g.bossSeen {
+		r.BossSeen = append(r.BossSeen, k)
+	}
+	b, err := json.Marshal(r)
+	if err != nil {
+		return
+	}
+	os.MkdirAll(filepath.Dir(runSavePath()), 0755)
+	tmp := runSavePath() + ".tmp"
+	if os.WriteFile(tmp, b, 0644) == nil {
+		os.Rename(tmp, runSavePath())
+	}
+	g.runSaved = &r
+}
+
+// loadRunInfo reads the stored run (nil if there is none or it is outdated)
+func loadRunInfo() *RunSave {
+	b, err := os.ReadFile(runSavePath())
+	if err != nil {
+		return nil
+	}
+	var r RunSave
+	if json.Unmarshal(b, &r) != nil || r.Ver != catalogVersion || len(r.Loadout) == 0 {
+		return nil
+	}
+	return &r
+}
+
+func deleteRun(g *Game) {
+	os.Remove(runSavePath())
+	g.runSaved = nil
+}
+
+// continueRun restores the stored run and opens the door selection
+func (g *Game) continueRun(r *RunSave) bool {
+	g.newRun()
+	g.loadout = nil
+	for _, s := range r.Loadout {
+		if s.ID < 0 || s.ID >= len(ballCatalog) {
+			continue
+		}
+		g.loadout = append(g.loadout, Slot{ballCatalog[s.ID], maxi(1, s.Lvl)})
+	}
+	if len(g.loadout) == 0 {
+		return false
+	}
+	g.arts = nil
+	for _, a := range r.Arts {
+		if a.ID >= 0 && a.ID < len(artCatalog) {
+			g.arts = append(g.arts, ArtStack{artCatalog[a.ID], maxi(1, a.N)})
+		}
+	}
+	// the Paria ball keeps turning drawbacks into boons
+	if g.hasParia() {
+		for k := range g.loadout {
+			g.loadout[k].v = purifiedBall(g.loadout[k].v)
+		}
+		for k := range g.arts {
+			g.arts[k].a = purifiedArt(g.arts[k].a)
+		}
+	}
+	for k := 0; k < len(g.perm) && k < len(r.Perm); k++ {
+		g.perm[k] = r.Perm[k]
+	}
+	g.floor, g.endless, g.won = r.Floor, r.Endless, r.Won
+	g.extraHearts, g.splitters = r.ExtraHearts, r.Splitters
+	g.sel = minI(r.Sel, len(g.loadout)-1)
+	g.totalScore, g.mined, g.shots, g.chests = r.TotalScore, r.Mined, r.Shots, r.Chests
+	g.bossKills, g.runTime, g.rerolls = r.BossKills, r.RunTime, r.Rerolls
+	g.pendBonus, g.shopDone = r.PendBonus, r.ShopDone
+	g.bossSeen = map[int]bool{}
+	for _, k := range r.BossSeen {
+		g.bossSeen[k] = true
+	}
+	g.recalc()
+	g.hearts = minI(maxi(1, r.Hearts), g.maxHearts)
+	g.offerDoors()
+	return true
+}

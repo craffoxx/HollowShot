@@ -94,7 +94,9 @@ type Tutorial struct {
 }
 
 func (g *Game) startTutorial() {
+	g.noRunSave = true // keep a stored run untouched
 	g.newRun()
+	g.noRunSave = false
 	// the tutorial always starts with just the basic ball and no artifacts
 	g.loadout = g.loadout[:1]
 	g.sel = 0

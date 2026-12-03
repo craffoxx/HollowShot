@@ -27,7 +27,7 @@ func sellArt(st ArtStack) int {
 var quiverArt *Artifact
 
 func addQuiver() {
-	quiverArt = &Artifact{id: len(artCatalog), name: "Multiplikator-Kristall", effects: []Effect{{S_MULTMAX, 0.5}}, rarity: RAR_UNCOMMON, col: rarInfo[RAR_UNCOMMON].col, stack: true}
+	quiverArt = &Artifact{id: len(artCatalog), name: "Multiplikator-Kristall", effects: []Effect{{S_MULTMAX, 0.5}}, rarity: RAR_UNCOMMON, col: rarInfo[RAR_UNCOMMON].col, stack: true, kind: -1}
 	artCatalog = append(artCatalog, quiverArt)
 }
 
@@ -40,7 +40,7 @@ func (g *Game) recalc() {
 		speed: 1 + 0.03*f("speed"), rate: math.Pow(0.96, f("rate")), sight: 7 + m["torch"],
 		multi: 0.02 * f("multi"), crit: 0.02 * f("crit"), boss: 0.05 * f("boss"), status: 0.06 * f("status"),
 		expl: 0.2 * f("expl"), chain: 0.03 * f("chain"), ore: 0.06 * f("ore"), split: f("split"),
-		combo: 0.1 * f("combo"), maxBalls: m["balls"]}
+		combo: 0.1 * f("combo"), maxBalls: m["balls"], dashMul: 1}
 	for r, n := range g.perm {
 		for k := 0; k < n; k++ {
 			g.permEffect(r)
@@ -51,7 +51,11 @@ func (g *Game) recalc() {
 			g.applyArtifact(st.a)
 		}
 	}
+	g.recalcRelics()
 	g.maxHearts = maxi(1, 3+m["heart"]+g.extraHearts+g.mods.hearts)
+	if g.rel(R_SCHICKSALSMASKE) {
+		g.maxHearts = 1
+	}
 	g.hearts = minI(g.hearts, g.maxHearts)
 	if g.sel >= len(g.loadout) {
 		g.sel = maxi(0, len(g.loadout)-1)

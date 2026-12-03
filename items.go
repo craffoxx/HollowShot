@@ -265,6 +265,7 @@ type Artifact struct {
 	icon    int
 	c1, c2  uint32 // icon colours: theme of the main effect, accent
 	pur     int    // drawbacks turned into boons by the Paria ball
+	kind    int    // relic special (R_*), -1 = none
 }
 
 // ---------------- strength model & rarity by rank ----------------
@@ -376,6 +377,9 @@ func rankArts() {
 			}
 			p += v
 		}
+		if a.kind >= 0 && a.kind < NREL {
+			p += relicPower(a.kind)
+		}
 		a.power = p
 	}
 	list := append([]*Artifact(nil), artCatalog...)
@@ -388,6 +392,9 @@ func rankArts() {
 
 func (a *Artifact) desc() string {
 	var p []string
+	if a.kind >= 0 && a.kind < NREL {
+		p = append(p, "* "+relics[a.kind].desc)
+	}
 	for _, e := range a.effects {
 		d := statDef(e.stat)
 		if e.amt >= 0 {

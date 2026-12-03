@@ -27,11 +27,16 @@ var merchantHello = []string{
 }
 
 func (g *Game) shopPrice(base int) int {
-	return maxi(1, int(math.Round(float64(base)*(1-0.03*float64(g.meta.Up["shop"])))))
+	f := 1 - 0.03*float64(g.meta.Up["shop"])
+	if g.rel(R_HAENDLERBRIEF) {
+		f *= 0.75
+	}
+	return maxi(1, int(math.Round(float64(base)*f)))
 }
 
 func (g *Game) openShop(after func()) {
 	g.boughtHeal, g.boughtCrystal = false, false
+	g.rs.freeRoll = g.rel(R_FEILSCHER)
 	g.rollOffers()
 	g.shopSay(merchantHello[rand.Intn(len(merchantHello))], cWhite)
 	g.shopAfter = after
@@ -76,7 +81,12 @@ func (g *Game) rollOffers() {
 }
 
 // rerollCost grows with every reroll in the run
-func (g *Game) rerollCost() int { return 5 + 5*g.rerolls }
+func (g *Game) rerollCost() int {
+	if g.rs.freeRoll {
+		return 0
+	}
+	return 5 + 5*g.rerolls
+}
 
 func (g *Game) reroll() {
 	c := g.rerollCost()
@@ -86,7 +96,11 @@ func (g *Game) reroll() {
 		return
 	}
 	g.splitters -= c
-	g.rerolls++
+	if g.rs.freeRoll {
+		g.rs.freeRoll = false
+	} else {
+		g.rerolls++
+	}
 	g.rollOffers()
 	g.shopSay("Mal sehen, was ich noch im Rucksack habe...", cWhite)
 	playSound(sndUnlock)
@@ -139,6 +153,10 @@ func (g *Game) buy(k int) {
 		}
 	}
 	g.splitters -= o.price
+	if g.rel(R_DIEBESHAND) && rand.Float64() < 0.15 {
+		g.splitters += o.price
+		g.shopSay("He! ... Ach, schon gut. Geht aufs Haus.", cYellow)
+	}
 	o.sold = true // every offer - stackables included - can be bought once per visit
 	g.shopSay([]string{"Gute Wahl!", "Möge sie dir Glück bringen.", "Ein feines Stück!", "Beehre mich bald wieder."}[rand.Intn(4)], cGreen)
 	playSound(sndCoin)
@@ -367,6 +385,7 @@ func (g *Game) renderMerchant() {
 	}
 	if btn(button{fbW/2 - 66, fbH - 26, 132, 16, "WEITER"}, true) || in.press[0x1B] {
 		g.st = ST_DOORS
+		g.saveRun()
 		if after := g.shopAfter; after != nil {
 			g.shopAfter = nil
 			after()

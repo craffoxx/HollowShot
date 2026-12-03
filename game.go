@@ -34,6 +34,7 @@ type Mods struct {
 	boss, status, expl, split                        float64
 	points, maxMult, multGain, startMult, combo, ore float64
 	typeDmg                                          [NB]float64
+	dashMul                                          float64
 	sight, maxBalls, hearts                          int
 }
 
@@ -146,6 +147,13 @@ type Game struct {
 	projs             []Proj
 	hazards           []Hazard
 	spawnQ            []*Ball
+	rs                relicState
+	inBallLoop        bool
+	runSaved          *RunSave
+	confirmNew        bool
+	noRunSave         bool
+	slingNow          bool
+	pendShots         []pendShot
 	objDone           bool
 	banner            float64
 	fireCD            float64
@@ -208,10 +216,11 @@ func newGame() *Game {
 	g := &Game{st: ST_TITLE, zoom: 8, valMul: 1, pendBonus: -1, sellArmed: -1}
 	if len(ballCatalog) == 0 {
 		buildBallCatalog()
-		buildArtCatalog()
+		buildRelicCatalog()
 	}
 	g.loadMeta()
 	g.initFound()
+	g.runSaved = loadRunInfo()
 	g.zoom = float64(g.set.Zoom)
 	return g
 }
@@ -359,6 +368,7 @@ func (g *Game) loadLevel() {
 		g.addBonus(g.pendBonus, 40)
 		g.pendBonus = -1
 	}
+	g.relicLevelStart()
 }
 
 func (g *Game) artCards(n, minRar int) []Card {
@@ -408,6 +418,7 @@ func (g *Game) levelComplete() {
 		return
 	}
 	g.objDone = true
+	g.relicLevelDone()
 	playSound(sndClear)
 	g.balls, g.projs, g.hazards = nil, nil, nil
 	g.spark(g.lx, g.ly, cYellow, 30)
@@ -432,6 +443,8 @@ func (g *Game) levelComplete() {
 	}
 	if g.door.obj == OBJ_BOSS {
 		g.bossKills++
+		g.relicBossKill()
+		g.recalc()
 		g.hearts = g.maxHearts
 		sets = append(sets, cardSet{"Boss-Segen", "Ein mächtiges Artefakt als Lohn", g.artCards(3, RAR_EPIC)})
 		g.splitters += 40 + 10*g.act()
@@ -576,6 +589,7 @@ func (g *Game) damage(i int, amt float64) {
 	}
 	if c := g.mods.crit + g.critAdd; c > 0 && rand.Float64() < c {
 		amt *= 3
+		g.relicCrit(i)
 	}
 	w.hp[i] -= float32(amt)
 	if w.hp[i] <= 0 {
@@ -609,6 +623,7 @@ func (g *Game) destroy(i int) {
 	g.comboT = 1.2 + g.mods.combo
 	g.mined++
 	wasFrozen := w.frozen[i] != 0
+	wasPoisoned := w.poison[i] > 0
 	tx := w.tex[m]
 	w.mat[i] = EMPTY
 	w.hp[i] = 0
@@ -617,6 +632,7 @@ func (g *Game) destroy(i int) {
 	w.frozen[i] = 0
 	g.reveal(x, y, g.mods.sight)
 	g.paint(i)
+	g.relicDestroy(i, int(m), wasPoisoned)
 	playSoundV(sndBreak, 0.5, 0.8+rand.Float64()*0.5)
 	if len(g.parts) < 1400 && rand.Float64() < 0.4*partMul(g) {
 		a := rand.Float64() * 6.283
@@ -730,6 +746,7 @@ func (g *Game) explode(x, y, r, d float64, c uint32) {
 		playSound(sndBoom)
 		g.boomCD = 0.25
 	}
+	g.relicExplode(x, y, r)
 }
 
 func (g *Game) addPoison(i int, p float64) {
@@ -880,6 +897,11 @@ func (g *Game) corrupt(i int) {
 
 func (g *Game) curseBurst(x, y int) {
 	w := g.w
+	if g.rel(R_FLUCHBRECHER) {
+		g.splitters += 3
+		g.burst(float64(x)+0.5, float64(y)+0.5, 10, cPink, 0xa050c0, 14, 0, 0.5, 2)
+		return
+	}
 	for k := 0; k < 10; k++ {
 		dx, dy := rand.Intn(7)-3, rand.Intn(7)-3
 		if w.in(x+dx, y+dy) {
@@ -928,9 +950,13 @@ func (g *Game) hurt(msg string) bool {
 	if g.invuln > 0 {
 		return false
 	}
+	if g.relicHurt() {
+		return false
+	}
 	g.hearts--
 	g.lastHurt = msg
 	g.invuln = 2 + 0.2*float64(g.meta.Up["invuln"])
+	g.relicHurtAfter()
 	g.hurtFlash = 0.5
 	g.shake = 5
 	playSound(sndHurt)
@@ -970,6 +996,9 @@ func (g *Game) grantRune(x, y float64) {
 
 func (g *Game) openChest() {
 	g.chests++
+	if g.rel(R_GLUECKSKLEE) {
+		g.splitters += 15
+	}
 	playSound(sndUnlock)
 	if g.door.obj == OBJ_CHESTS {
 		g.objCount++
@@ -1016,6 +1045,7 @@ func (g *Game) pickCard(k int) {
 }
 
 func (g *Game) endRun() {
+	deleteRun(g)
 	// souls are scarce: depth and bosses count most, score only with a square root
 	souls := g.floor*3 + g.bossKills*15 + g.chests + int(20*math.Log10(1+g.totalScore/1000))
 	if g.won || g.endless {
@@ -1026,6 +1056,9 @@ func (g *Game) endRun() {
 		g.meta.BestE = g.floor
 	}
 	souls = int(float64(souls) * (1 + 0.03*float64(g.meta.Up["souls"])))
+	if g.rel(R_SEELENKRUG) {
+		souls = int(float64(souls) * 1.3)
+	}
 	g.lastSouls = souls
 	g.meta.Souls += souls
 	g.meta.Runs++
@@ -1065,16 +1098,22 @@ func (g *Game) fireAt(a, power float64) {
 	if g.bon(BON_SALVE) {
 		n = 3
 	}
+	var fired []*Ball
 	for k := 0; k < n; k++ {
 		b := g.spawnBall(sl, g.lx, g.ly, a+float64(k-(n-1)/2)*0.2)
 		b.vx *= power
 		b.vy *= power
+		fired = append(fired, b)
 	}
 	g.shots++
 	if g.mods.multi > 0 && rand.Float64() < g.mods.multi {
-		g.spawnBall(sl, g.lx, g.ly, a+0.25)
+		fired = append(fired, g.spawnBall(sl, g.lx, g.ly, a+0.25))
 	}
+	g.relicFire(sl, a, g.aiming || g.slingNow, fired)
 	g.fireCD = 0.16 * g.mods.rate
+	if g.rel(R_KRIEGSTROMMEL) {
+		g.fireCD /= 1 + 0.3*math.Max(0, g.mult-1)
+	}
 	g.recoil = 0.15
 	playSoundV(sndShoot, 0.8, 0.95+rand.Float64()*0.1)
 	g.burst(g.lx+math.Cos(a)*1.2, g.ly+math.Sin(a)*1.2, 6, cWhite, sl.v.look.c1, 14, 0, 0.25, 2)
@@ -1093,6 +1132,9 @@ func (g *Game) updatePlay(dt float64) {
 	g.invuln -= dt
 	g.fireCD -= dt
 	g.recoil -= dt
+	if g.st == ST_PLAY {
+		g.relicTick(dt)
+	}
 	g.banner -= dt
 	for k := range g.bonus {
 		g.bonus[k] -= dt
@@ -1170,7 +1212,9 @@ func (g *Game) updatePlay(dt float64) {
 	if g.aiming && !rHeld {
 		g.aiming = false
 		if a, p, ok := g.slingAim(); ok {
+			g.slingNow = true
 			g.fireAt(a, p)
+			g.slingNow = false
 			if g.tut != nil {
 				g.tut.slung = true
 			}
@@ -1178,12 +1222,16 @@ func (g *Game) updatePlay(dt float64) {
 	}
 
 	alive := g.balls[:0]
+	g.inBallLoop = true
 	for _, b := range g.balls {
 		g.updateBall(b, g.bossBallFx(b, dt))
 		if !b.dead {
 			alive = append(alive, b)
+		} else if !b.child && b.ck == CK_NONE {
+			g.relicBallEnd(b)
 		}
 	}
+	g.inBallLoop = false
 	for k := len(alive); k < len(g.balls); k++ {
 		g.balls[k] = nil
 	}
@@ -1224,6 +1272,9 @@ func (g *Game) updatePlay(dt float64) {
 		}
 	}
 	g.mult = math.Min(g.mods.maxMult, g.mods.startMult+g.recent/(tau*170)*g.mods.multGain)
+	if g.rel(R_EWIGEFLAMME) {
+		g.mult = math.Max(g.mult, math.Min(1.5, g.mods.maxMult))
+	}
 	g.bestMult = math.Max(g.bestMult, g.mult)
 	g.checkObjective(dt)
 	if g.st != ST_PLAY {

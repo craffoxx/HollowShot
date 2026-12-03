@@ -1048,7 +1048,9 @@ func (g *Game) tooltip(x, y int, title, desc string, c uint32) {
 	lc := uint32(cGrey3)
 	for k, l := range lines {
 		// boons green, drawbacks red (wrapped lines keep the colour)
-		if strings.HasPrefix(l, "+ ") {
+		if strings.HasPrefix(l, "* ") {
+			lc = 0xf0d060
+		} else if strings.HasPrefix(l, "+ ") {
 			lc = 0x8ad870
 		} else if strings.HasPrefix(l, "- ") {
 			lc = 0xf07070
@@ -1255,7 +1257,29 @@ func (g *Game) renderTitle() {
 	by := ty + 18*sc + 10
 	bw, bh := 132, 16
 	x0 := fbW/2 - bw/2
-	if btn(button{x0, by, bw, bh, "NEUER RUN"}, true) || in.press[0x0D] || in.press[0x20] {
+	if r := g.runSaved; r != nil {
+		// a stored run: continue it, or start over with the small button
+		if btn(button{x0, by, bw, bh, fmt.Sprintf("WEITER (STUFE %d)", r.Floor+1)}, true) || in.press[0x0D] || in.press[0x20] {
+			if !g.continueRun(r) {
+				deleteRun(g)
+				g.newRun()
+			}
+			playSound(sndPick)
+			return
+		}
+		if smallBtn(x0+bw+6, by, 44, "NEU", cRedL, true) {
+			if g.confirmNew {
+				g.confirmNew = false
+				g.newRun()
+				playSound(sndPick)
+				return
+			}
+			g.confirmNew = true
+		}
+		if g.confirmNew {
+			drawText(x0+bw+56, by+4, "Nochmal klicken: Run verwerfen", cRedL, 1)
+		}
+	} else if btn(button{x0, by, bw, bh, "NEUER RUN"}, true) || in.press[0x0D] || in.press[0x20] {
 		if !g.meta.TutDone && g.meta.Runs == 0 {
 			g.startTutorial() // very first game: learn the basics first
 		} else {

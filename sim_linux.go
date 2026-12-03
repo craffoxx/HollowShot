@@ -262,6 +262,9 @@ func main() {
 		in.mx, in.my = 10+92+60+30, 170
 		g.render()
 		shot("/tmp/m_shop.png")
+		in.mx, in.my = 157, 78
+		g.render()
+		shot("/tmp/m_shop2.png")
 		return
 	}
 	if os.Getenv("BOSSALL") != "" {
@@ -345,6 +348,90 @@ func main() {
 		fmt.Println("mixer ok, voices", len(voices), "near-clip samples", clip)
 		return
 	}
+	if os.Getenv("RUNSAVETEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.Runs, g.meta.TutDone, g.meta.SeenVer = 3, true, gameVersion
+		g.newRun()
+		g.floor, g.splitters, g.bossKills = 7, 99, 1
+		g.addBall(ballCatalog[150], false)
+		g.loadout[0].lvl = 4
+		g.gainArtifact(artCatalog[12])
+		g.gainArtifact(artCatalog[200])
+		g.recalc()
+		g.offerDoors()
+		g2 := newGame()
+		r := g2.runSaved
+		fmt.Println("gespeichert:", r != nil)
+		g2.st = ST_TITLE
+		g2.meta.Runs, g2.meta.TutDone, g2.meta.SeenVer = 3, true, gameVersion
+		g2.render()
+		shot("/tmp/rs_title.png")
+		ok := g2.continueRun(r)
+		fmt.Println("fortgesetzt:", ok, "stufe", g2.floor, "splitter", g2.splitters, "kugeln", len(g2.loadout), "lvl0", g2.loadout[0].lvl, "artefakte", len(g2.arts), "herzen", g2.hearts, g2.maxHearts, "st", g2.st, "tueren", len(g2.doors))
+		g2.endRun()
+		fmt.Println("nach Tod gelöscht:", loadRunInfo() == nil)
+		return
+	}
+	if os.Getenv("RELICTEST") != "" {
+		resizeFB(640, 380)
+		for _, boss := range []bool{false, true} {
+			for k := 0; k < NREL; k++ {
+				rand.Seed(int64(k))
+				g := newGame()
+				g.newRun()
+				g.floor = 4
+				ob := OBJ_TIME
+				if boss {
+					g.floor, ob = 5, OBJ_BOSS
+				}
+				var art *Artifact
+				for _, a := range artCatalog {
+					if a.kind == k && len(a.effects) == 0 {
+						art = a
+					}
+				}
+				g.gainArtifact(art)
+				g.recalc()
+				g.door = Door{obj: ob, biome: 1, reward: R_SHARDS, reward2: -1}
+				g.loadLevel()
+				g.st = ST_PLAY
+				sl := g.loadout[0]
+				m0, sp0 := g.mined, g.splitters
+				hurts := 0
+				for f := 0; f < 60*15 && g.st == ST_PLAY; f++ {
+					if f%30 == 0 {
+						a := float64(f) * 0.41
+						if g.boss != nil {
+							a = math.Atan2(g.boss.y-g.ly, g.boss.x-g.lx)
+						}
+						g.slingNow = f%60 == 0
+						g.fireAt(a, 1)
+						g.slingNow = false
+						g.fireCD = 0
+					}
+					if f%200 == 100 {
+						g.invuln = 0
+						if !g.hurt("test") {
+							hurts++
+						}
+						g.hearts = g.maxHearts
+					}
+					if f == 300 {
+						g.dashT, g.dashCD = 0.16, 1
+					}
+					g.update(1.0 / 60)
+					_ = sl
+				}
+				bh := 0.0
+				if g.boss != nil {
+					bh = g.boss.hp
+				}
+				fmt.Printf("%v %-20s pixel=%5d splitter=%+4d balls=%3d hearts=%d/%d bossHP=%.0f st=%d\n", boss, relics[k].name, g.mined-m0, g.splitters-sp0, len(g.balls), g.hearts, g.maxHearts, bh, g.st)
+			}
+		}
+		return
+	}
 	if os.Getenv("BALLSHEET") != "" {
 		resizeFB(640, 380)
 		buildBallCatalog()
@@ -421,7 +508,7 @@ func main() {
 	}
 	if os.Getenv("DUMP") != "" {
 		buildBallCatalog()
-		buildArtCatalog()
+		buildRelicCatalog()
 		fb, _ := os.Create("/tmp/balls.tsv")
 		for i, v := range ballCatalog {
 			fmt.Fprintf(fb, "%d\t%s\t%s\t%d\t%s\n", i, v.name, rarInfo[v.rarity].name, v.base, strings.ReplaceAll(v.desc(), "\n", " | "))
@@ -436,7 +523,7 @@ func main() {
 	}
 	if os.Getenv("CATALOG") != "" {
 		buildBallCatalog()
-		buildArtCatalog()
+		buildRelicCatalog()
 		var rb, ra [NRAR]int
 		names := map[string]bool{}
 		for _, v := range ballCatalog {
@@ -484,7 +571,7 @@ func main() {
 			v := ballCatalog[i]
 			fmt.Printf("  B%-3d %-12s neg=%d %s | %s\n", i, rarInfo[v.rarity].name, v.neg, v.name, v.desc())
 		}
-		for _, i := range []int{0, 7, 100, 250, 399, 419} {
+		for _, i := range []int{0, 7, 100, 250, 299} {
 			a := artCatalog[i]
 			fmt.Printf("  A%-3d %-12s %s | %s\n", i, rarInfo[a.rarity].name, a.name, a.desc())
 		}

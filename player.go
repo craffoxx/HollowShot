@@ -88,7 +88,7 @@ func (g *Game) updatePlayer(dt float64) {
 		}
 		if l := math.Hypot(ddx, ddy); l > 0.01 {
 			g.dashDX, g.dashDY = ddx/l, ddy/l
-			g.dashT, g.dashCD = 0.16, plDashCD
+			g.dashT, g.dashCD = 0.16, plDashCD*g.mods.dashMul
 			g.invuln = math.Max(g.invuln, 0.3)
 			playSoundV(sndSelect, 0.5, 1.6)
 		}

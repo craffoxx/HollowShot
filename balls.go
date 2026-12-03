@@ -124,6 +124,9 @@ type Ball struct {
 	stuck                    bool
 	twin                     *Ball
 	net                      [3][2]float64
+	// relic bookkeeping
+	bounces, pierce          int
+	sling, firstHit, returned bool
 }
 
 func ballColor(t int, tm float64) uint32 {
@@ -241,7 +244,7 @@ func (g *Game) bd(b *Ball) float64 {
 	if g.bon(BON_RAUSCH) {
 		d *= 2
 	}
-	return d
+	return d * g.relicDmgMul(b)
 }
 
 func (g *Game) spawnBall(sl Slot, x, y, ang float64) *Ball {
@@ -278,7 +281,11 @@ func (g *Game) spawnBall(sl Slot, x, y, ang float64) *Ball {
 	if newTypeOf[t] != nil {
 		g.newSpawn(b, ang)
 	}
-	g.balls = append(g.balls, b)
+	if g.inBallLoop {
+		g.spawnQ = append(g.spawnQ, b)
+	} else {
+		g.balls = append(g.balls, b)
+	}
 	return b
 }
 
@@ -418,6 +425,9 @@ func (g *Game) updateBall(b *Ball, dt float64) {
 	if b.t == B_JUWEL {
 		g.valMul *= 3
 	}
+	if g.rel(R_WUERFELBECHER) && g.rs.dice == 2 {
+		g.valMul *= 1.2
+	}
 	defer func() { g.valMul, g.critAdd = 1, 0 }()
 	g.traitTick(b, dt)
 	g.ballTick(b, dt)
@@ -548,6 +558,7 @@ func (g *Game) ballHitBoss(b *Ball, part int) {
 	if newTypeOf[b.t] != nil {
 		d = g.newBossHit(b, d)
 	}
+	g.relicBossHit()
 	g.hitPart(part, d)
 	g.burst(b.x, b.y, 5, cWhite, b.v.look.c1, 16, 0, 0.3, 2)
 }
@@ -555,6 +566,7 @@ func (g *Game) ballHitBoss(b *Ball, part int) {
 func (g *Game) afterBounce(b *Ball, axis int) {
 	b.squash = 0.45
 	b.sqAxis = axis
+	g.relicBounce(b)
 	if newTypeOf[b.t] != nil {
 		g.newBounce(b, axis)
 	}
@@ -587,6 +599,11 @@ func (g *Game) ballHit(b *Ball, ci int) bool {
 	isNew := newTypeOf[b.t] != nil
 	if isNew {
 		d *= g.newHitMul(b, ci)
+	}
+	d *= g.relicHitMul(b, ci)
+	if g.relicPierce(b) {
+		g.damage(ci, d*1.5)
+		return true
 	}
 	g.traitHit(b, ci)
 	L := float64(b.lvl)

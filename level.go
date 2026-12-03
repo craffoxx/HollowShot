@@ -174,6 +174,7 @@ func (g *Game) offerDoors() {
 	}
 	g.st = ST_DOORS
 	g.lockInput()
+	g.saveRun()
 }
 
 // afterLevel: merchant appears in addition to the path choice

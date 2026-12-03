@@ -511,7 +511,7 @@ func buildArtCatalog() {
 		if seen[key] || !artDistinct(ks) {
 			continue
 		}
-		a := &Artifact{effects: eff}
+		a := &Artifact{effects: eff, kind: -1}
 		for _, e := range eff {
 			if e.amt < 0 {
 				a.neg++

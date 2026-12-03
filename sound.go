@@ -21,6 +21,7 @@ type Meta struct {
 	Name    string         `json:"name"`
 	Prof    Profile        `json:"profile"`
 	SeenVer string         `json:"seenVersion"`
+	CatVer  int            `json:"catalogVersion"`
 	Set     *Settings      `json:"settings"`
 }
 
@@ -45,6 +46,10 @@ func (g *Game) loadMeta() {
 		g.meta.Set = defaultSettings()
 	}
 	g.set = g.meta.Set
+	// the item catalogs were rebuilt: old collection ids no longer match
+	if g.meta.CatVer < catalogVersion {
+		g.meta.FoundA, g.meta.FoundB, g.meta.CatVer = nil, nil, catalogVersion
+	}
 	// keys added in later versions are missing in old saves
 	for a := 0; a < NACT; a++ {
 		if g.set.Keys[a] == 0 {
@@ -52,6 +57,9 @@ func (g *Game) loadMeta() {
 		}
 	}
 }
+
+// catalogVersion: bump whenever the ball/artifact catalogs change
+const catalogVersion = 3
 
 func (g *Game) saveMeta() {
 	p := savePath()
