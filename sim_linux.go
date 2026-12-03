@@ -1,0 +1,1078 @@
+//go:build linux
+
+package main
+
+import (
+	"encoding/binary"
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"math"
+	"math/rand"
+	"os"
+	"runtime/debug"
+	"sort"
+	"strings"
+	"time"
+)
+
+func quitGame()         {}
+func toggleFullscreen() {}
+
+func shot(name string) {
+	img := image.NewRGBA(image.Rect(0, 0, fbW*2, fbH*2))
+	for y := 0; y < fbH*2; y++ {
+		for x := 0; x < fbW*2; x++ {
+			c := fb[(y/2)*fbW+x/2]
+			img.Set(x, y, color.RGBA{uint8(c >> 16), uint8(c >> 8), uint8(c), 255})
+		}
+	}
+	f, _ := os.Create(name)
+	png.Encode(f, img)
+	f.Close()
+}
+
+// test bot: relocates towards the objective and fires at it
+func main() {
+	if os.Getenv("INVTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.newRun()
+		g.pickDoor(0)
+		g.addBall(ballCatalog[150], false)
+		g.addBall(pariaBall, false)
+		for k := 0; k < 7; k++ {
+			g.gainArtifact(artCatalog[k*37])
+		}
+		g.gainArtifact(quiverArt)
+		g.gainArtifact(quiverArt)
+		g.st = ST_INV
+		in.mx, in.my = 330, 250
+		g.render()
+		shot("/tmp/bag.png")
+		return
+	}
+	if os.Getenv("ITEMSHEET") != "" {
+		itemSheet()
+		return
+	}
+	if os.Getenv("BOSSBOT") != "" {
+		bossBot()
+		return
+	}
+	if os.Getenv("BATCH") != "" {
+		batchMain()
+		return
+	}
+	if fz := os.Getenv("FUZZ"); fz != "" {
+		fuzz()
+		return
+	}
+	if os.Getenv("SPLITTEST") != "" {
+		g := newGame()
+		resizeFB(640, 380)
+		g.newRun()
+		g.pickDoor(0)
+		var split *BallVar
+		for _, v := range ballCatalog {
+			if v.base == B_SPLIT && len(v.traits) == 0 {
+				split = v
+			}
+		}
+		g.spawnBall(Slot{split, 3}, g.lx, g.ly+2, 1.2)
+		maxN := 0
+		for f := 0; f < 600; f++ {
+			g.update(1.0 / 60)
+			if len(g.balls) > maxN {
+				maxN = len(g.balls)
+			}
+			if f%20 == 0 {
+				hist := map[float64]int{}
+				for _, b := range g.balls {
+					hist[b.share]++
+				}
+				fmt.Printf("f=%3d n=%2d anteile=%v\n", f, len(g.balls), hist)
+			}
+		}
+		fmt.Println("Teilkugel: max. gleichzeitige Kugeln aus 1 Schuss =", maxN)
+		return
+	}
+	if v := os.Getenv("DEEPPERF"); v != "" {
+		resizeFB(640, 380)
+		var lv, ob int
+		fmt.Sscan(v, &lv, &ob)
+		g := newGame()
+		g.newRun()
+		g.floor = lv - 1
+		g.endless = true
+		g.door = Door{obj: ob, biome: 2, reward: R_SHARDS, reward2: -1}
+		g.floor++
+		g.loadLevel()
+		g.st = ST_PLAY
+		worst, at, maxSteps := 0.0, 0, 0
+		for f := 0; f < 60*150 && g.st == ST_PLAY; f++ {
+			g.hearts = g.maxHearts
+			g.camX, g.camY = g.lx, g.ly
+			a := float64(f) * 0.37
+			in.mx, in.my = int(float64(fbW)/2+math.Cos(a)*80), int(float64(fbH)/2+math.Sin(a)*80)
+			in.l = true
+			before := g.corrN
+			t0 := time.Now()
+			g.update(1.0 / 60)
+			if d := time.Since(t0).Seconds() * 1000; d > worst {
+				worst, at = d, f
+			}
+			in.endFrame()
+			_ = before
+			if g.corrN > maxSteps {
+				maxSteps = g.corrN
+			}
+		}
+		fmt.Printf("Stufe %d Ziel %d: max update %.1fms bei Frame %d, Fäulnis max %d Zellen\n", lv, ob, worst, at, maxSteps)
+		return
+	}
+	if os.Getenv("COMBOTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.newRun()
+		g.door = Door{obj: OBJ_COMBO, biome: 0, reward: R_SHARDS, reward2: -1}
+		g.floor = 8
+		g.loadLevel()
+		g.st = ST_PLAY
+		fmt.Printf("Ziel x%.1f, Zeit %.0fs, braucht ca. %d Pixel, vorhanden %d\n", g.objNeed, g.objTime, g.comboPixelsNeeded(), g.comboPixelsLeft())
+		// wipe almost everything: the objective becomes impossible
+		for i, m := range g.w.mat {
+			if m != BEDROCK && m != EMPTY && rand.Float64() < 0.99 {
+				g.w.mat[i] = EMPTY
+			}
+		}
+		h0 := g.hearts
+		for f := 0; f < 90; f++ {
+			g.update(1.0 / 60)
+		}
+		fmt.Printf("nach Leerräumen: Herzen %d -> %d, Pixel jetzt %d, Zeit %.0fs\n", h0, g.hearts, g.comboPixelsLeft(), g.objTime)
+		// time-out path
+		g.objTime = 0.01
+		g.invuln = 0
+		h1 := g.hearts
+		g.update(1.0 / 60)
+		fmt.Printf("Zeit abgelaufen: Herzen %d -> %d, neue Zeit %.0fs\n", h1, g.hearts, g.objTime)
+		return
+	}
+	if os.Getenv("TUTTEST") != "" {
+		tutTest()
+		return
+	}
+	if os.Getenv("PROFTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.Name = "Dennis"
+		g.st = ST_TITLE
+		in.mx, in.my = 0, 0
+		g.render()
+		shot("/tmp/p_title.png")
+		g.st = ST_PROFILE
+		g.nameEdit = "Dennis"
+		for i := 0; i < 4; i++ {
+			g.time = float64(i)*2.1 + 0.3
+			*g.prof() = randomProfile()
+			g.render()
+			shot(fmt.Sprintf("/tmp/p_prof%d.png", i))
+		}
+		// sheet: every race x several random looks
+		resizeFB(640, 380)
+		fillRect(0, 0, fbW, fbH, 0x10181a)
+		for r := range races {
+			for k := 0; k < 6; k++ {
+				p := randomProfile()
+				p.Race = r
+				p.Skin = k % len(races[r].skins)
+				drawAvatar(30+r*50, 60+k*58, 4, &p, k%4, k%2 == 1, k%3 == 0, float64(k))
+			}
+		}
+		shot("/tmp/p_sheet.png")
+		// leaderboard with avatars
+		lb.entries = nil
+		for i := 0; i < 25; i++ {
+			pr := randomProfile()
+			e := lbEntry{name: fmt.Sprintf("Spieler%d", i), score: 90000 - i*3100, stage: 30 - i, note: "normal"}
+			enc := encodeProfile(&pr)
+			e.prof = decodeProfile(enc)
+			e.prof.Country = pr.Country
+			if *e.prof != pr {
+				fmt.Println("ROUNDTRIP FEHLER", enc)
+			}
+			e.cc = countries[pr.Country].code
+			lb.entries = append(lb.entries, e)
+		}
+		lb.fetched = time.Now()
+		g.st = ST_LB
+		g.render()
+		shot("/tmp/p_lb.png")
+		*g.prof() = randomProfile()
+		g.prof().Pack = 2
+		g.newRun()
+		g.door = Door{obj: 0, biome: 1, reward: R_SHARDS, reward2: -1}
+		g.floor++
+		g.loadLevel()
+		g.st = ST_PLAY
+		for i := 0; i < 260; i++ {
+			in.keys[0x44] = i > 230
+			g.update(1.0 / 60)
+		}
+		in.keys[0x44] = false
+		g.render()
+		shot("/tmp/p_game.png")
+		return
+	}
+	if os.Getenv("FORGETEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.Souls = 340
+		g.meta.Up = map[string]int{"power": 3, "start": 20, "heart": 1, "eff": 7}
+		g.st = ST_SHOP
+		in.mx, in.my = 100, 70
+		g.render()
+		shot("/tmp/f_forge.png")
+		return
+	}
+	if os.Getenv("MERCHTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.newRun()
+		g.splitters = 90
+		for g.st != ST_MERCHANT {
+			g.openShop(nil)
+		}
+		for k, o := range g.offers {
+			if o.art != nil && o.art.stack {
+				g.buy(k)
+				g.buy(k)
+				fmt.Println("Kristall-Kaeufe:", g.arts, "sold:", g.offers[k].sold)
+			}
+		}
+		g.render()
+		in.mx, in.my = 640-232-10-((640-232-30)/2)-0, 160
+		// hover the middle ball
+		in.mx, in.my = 10+92+60+30, 170
+		g.render()
+		shot("/tmp/m_shop.png")
+		return
+	}
+	if os.Getenv("BOSSALL") != "" {
+		bossAll()
+		return
+	}
+	if os.Getenv("PARIATEST") != "" {
+		g := newGame()
+		resizeFB(640, 380)
+		g.newRun()
+		g.pickDoor(0)
+		for _, neg := range []int{0, 5, 10} {
+			g.negCache = neg
+			b := g.spawnBall(Slot{ballCatalog[NB-1], 1}, g.lx, g.ly, 1)
+			b2 := g.spawnBall(Slot{ballCatalog[B_BASIC], 1}, g.lx, g.ly, 1)
+			fmt.Printf("Nachteile %2d: Paria %.2f Schaden/Treffer  (Kiesel %.2f)\n", neg, g.bd(b), g.bd(b2))
+		}
+		return
+	}
+	if os.Getenv("SONGTEST") != "" {
+		t0 := time.Now()
+		decodeSong()
+		raw, _ := os.ReadFile("/home/claude/adpcmtool/song.raw")
+		var sig, noise float64
+		for i := 1000; i < len(songData)-1000 && i*2+1 < len(raw); i++ {
+			o := float64(int16(binary.LittleEndian.Uint16(raw[i*2:]))) / 32768 * 0.9
+			d := float64(songData[i]) - o
+			sig += o * o
+			noise += d * d
+		}
+		fmt.Printf("song: %d samples (%.0fs), decode %v, SNR %.1f dB\n", len(songData), float64(len(songData))/mixRateF, time.Since(t0).Round(time.Millisecond), 10*math.Log10(sig/noise))
+		g := newGame()
+		resizeFB(640, 380)
+		for k := 0; k < 30; k++ {
+			g.update(1.0 / 60)
+		}
+		for tab := 0; tab < 3; tab++ {
+			g.openSettings(ST_TITLE)
+			g.setTab = tab
+			g.render()
+			shot(fmt.Sprintf("/tmp/s_set%d.png", tab))
+		}
+		return
+	}
+	if os.Getenv("AUDIOTEST") != "" {
+		initSounds()
+		for id := 0; id < NMUS; id++ {
+			t0 := time.Now()
+			m := music(id)
+			var sum, peak float64
+			for _, v := range m {
+				sum += float64(v * v)
+				if math.Abs(float64(v)) > peak {
+					peak = math.Abs(float64(v))
+				}
+			}
+			fmt.Printf("track %d: %.1fs long, render %v, rms %.3f peak %.2f\n", id, float64(len(m))/mixRateF, time.Since(t0).Round(time.Millisecond), math.Sqrt(sum/float64(len(m))), peak)
+			writeWav(fmt.Sprintf("/tmp/mus%d.wav", id), m)
+		}
+		audioOn = true
+		setMusic(music(MUS_ACT1))
+		buf := make([]int16, 512)
+		clip := 0
+		for k := 0; k < 400; k++ {
+			if k%3 == 0 {
+				playSoundV(sndHit, 0.7, 0.9)
+				playSound(sndBreak)
+				playSound(sndShoot)
+			}
+			if k%40 == 0 {
+				playSound(sndBoom)
+				playSound(sndZap)
+			}
+			mixInto(buf)
+			for _, v := range buf {
+				if v > 29500 || v < -29500 {
+					clip++
+				}
+			}
+		}
+		fmt.Println("mixer ok, voices", len(voices), "near-clip samples", clip)
+		return
+	}
+	if os.Getenv("CATALOG") != "" {
+		buildBallCatalog()
+		buildArtCatalog()
+		var rb, ra [NRAR]int
+		names := map[string]bool{}
+		for _, v := range ballCatalog {
+			rb[v.rarity]++
+			names[v.name] = true
+		}
+		an := map[string]bool{}
+		for _, a := range artCatalog {
+			ra[a.rarity]++
+			an[a.name] = true
+		}
+		fmt.Println("balls", len(ballCatalog), "unique names", len(names), "by rarity", rb)
+		if os.Getenv("RANKS") != "" {
+			for r := 0; r < NRAR; r++ {
+				var lo, hi *BallVar
+				for _, v := range ballCatalog {
+					if v.rarity == r && v.base != B_PARIA {
+						if lo == nil || v.power < lo.power {
+							lo = v
+						}
+						if hi == nil || v.power > hi.power {
+							hi = v
+						}
+					}
+				}
+				fmt.Printf("  %-12s weakest %.2f %-44s strongest %.2f %s\n", rarInfo[r].name, lo.power, lo.name, hi.power, hi.name)
+			}
+			for r := 0; r < NRAR; r++ {
+				var lo, hi *Artifact
+				for _, a := range artCatalog {
+					if a.rarity == r && !a.stack {
+						if lo == nil || a.power < lo.power {
+							lo = a
+						}
+						if hi == nil || a.power > hi.power {
+							hi = a
+						}
+					}
+				}
+				fmt.Printf("  %-12s %.2f [%s]  ..  %.2f [%s]\n", rarInfo[r].name, lo.power, strings.ReplaceAll(lo.desc(), "\n", "; "), hi.power, strings.ReplaceAll(hi.desc(), "\n", "; "))
+			}
+		}
+		fmt.Println("arts ", len(artCatalog), "unique names", len(an), "by rarity", ra)
+		for _, i := range []int{0, 12, 13, 20, 50, 120, 200, 299} {
+			v := ballCatalog[i]
+			fmt.Printf("  B%-3d %-12s neg=%d %s | %s\n", i, rarInfo[v.rarity].name, v.neg, v.name, v.desc())
+		}
+		for _, i := range []int{0, 7, 100, 250, 399, 419} {
+			a := artCatalog[i]
+			fmt.Printf("  A%-3d %-12s %s | %s\n", i, rarInfo[a.rarity].name, a.name, a.desc())
+		}
+		return
+	}
+	initSounds()
+	resizeFB(640, 380)
+	g := newGame()
+	g.meta.Up["arsenal"] = 2
+	for k := 0; k < 60; k++ {
+		g.update(1.0 / 60)
+	}
+	g.render()
+	shot("/tmp/s_title.png")
+	g.newRun()
+	g.render()
+	shot("/tmp/s_doors0.png")
+	if pk := os.Getenv("PACK"); pk != "" {
+		g.set.Pack = int(pk[0] - '0')
+	}
+	if bt := os.Getenv("BOSSTEST"); bt != "" {
+		act := int(bt[0] - '0')
+		for k := 0; k < 3+act*2; k++ {
+			g.addBall(randomBallOf(rollRarity(0.5)), false)
+		}
+		for k := range g.loadout {
+			g.loadout[k].lvl = 1 + act
+		}
+		g.mods.dmg += 0.3 * float64(act)
+		g.mods.maxBalls += act * 2
+		g.floor = act*5 - 1
+		g.offerDoors()
+	}
+	dt := 1.0 / 60
+	shots := map[int]bool{}
+	hard := os.Getenv("HARD") != ""
+	if v := os.Getenv("START"); v != "" {
+		fmt.Sscan(v, &g.floor)
+		g.endless = g.floor >= 20
+		g.offerDoors()
+	}
+	for g.st != ST_WIN && g.st != ST_OVER {
+		if g.st == ST_DOORS {
+			if g.floor >= simMaxLv() {
+				fmt.Printf("== Stufe %d erreicht, endless=%v, Seelen-Vorschau=%d\n", g.floor, g.endless, g.floor*3+g.bossKills*15+g.chests+int(20*math.Log10(1+g.totalScore/10000)))
+				return
+			}
+			if g.floor == 3 {
+				g.render()
+				shot("/tmp/s_doors.png")
+			}
+			k := rand.Intn(len(g.doors))
+			// force variety in screenshots
+			for i, d := range g.doors {
+				if d.obj == []int{OBJ_POINTS, OBJ_TIME, OBJ_ORE, OBJ_RUNES, OBJ_CHESTS, OBJ_SURVIVE, OBJ_COMBO, OBJ_EXIT, OBJ_GOLD, OBJ_PURGE}[g.floor%10] {
+					k = i
+				}
+			}
+			g.pickDoor(k)
+			fmt.Printf("level %2d %-13s map=%3dx%-3d need=%-8.0f ", g.floor, objInfo[g.door.obj].name, g.w.W, g.w.H, g.objNeed)
+			startFrame := 0
+			done := false
+			for t := 0; t < 60*150 && !done; t++ {
+				startFrame++
+				if g.st == ST_REWARD {
+					g.pickCard(0)
+				}
+				if g.st == ST_SWAP {
+					if len(shots) == 3 {
+						g.render()
+						shot("/tmp/s_swap.png")
+					}
+					g.doSwap(-1)
+				}
+				if g.st == ST_PLAY {
+					w := g.w
+					tx, ty, ok := g.target()
+					if !ok {
+						tx, ty = float64(w.W/2), float64(w.H)
+					}
+					if t%150 == 0 {
+						best, bd := -1, 1e18
+						for i := range w.mat {
+							if w.mat[i] == EMPTY && w.rev[i] != 0 {
+								x, y := float64(i%w.W), float64(i/w.W)
+								if math.Hypot(x-g.lx, y-g.ly) > jumpRange-1 {
+									continue
+								}
+								d := math.Hypot(x-tx, y-ty)
+								if g.door.obj == OBJ_BOSS {
+									d = math.Abs(math.Hypot(x-tx, y-ty) - 18)
+								}
+								if d < bd {
+									bd, best = d, i
+								}
+							}
+						}
+						if best >= 0 {
+							sx, sy := g.w2s(float64(best%w.W)+0.5, float64(best/w.W)+0.5)
+							g.camX, g.camY = float64(best%w.W)+0.5, float64(best/w.W)+0.5
+							sx, sy = g.w2s(float64(best%w.W)+0.5, float64(best/w.W)+0.5)
+							in.mx, in.my = int(sx), int(sy)
+							g.lx, g.ly = float64(best%w.W)+0.5, float64(best/w.W)+0.5
+							_, _ = sx, sy
+						}
+					} else {
+						g.camX, g.camY = g.lx, g.ly
+						a := math.Atan2(ty-g.ly, tx-g.lx) + (rand.Float64()-0.5)*1.2
+						in.mx, in.my = int(float64(fbW)/2+math.Cos(a)*80), int(float64(fbH)/2+math.Sin(a)*80)
+						in.l = true
+					}
+					best, bc := 0, -1.0
+					for k, sl := range g.loadout {
+						if c := basePower[sl.v.base] + float64(sl.lvl); c > bc {
+							best, bc = k, c
+						}
+					}
+					g.sel = best
+					if !hard {
+						g.hearts = g.maxHearts
+					}
+				}
+				lv := g.floor
+				t0 := time.Now()
+				g.update(dt)
+				ud := time.Since(t0).Seconds() * 1000
+				perfU += ud
+				perfN++
+				if ud > perfMax {
+					perfMax = ud
+				}
+				if ud > 12 && os.Getenv("SPIKES") != "" {
+					fmt.Printf("\n  SPIKE %.1fms t=%d obj=%d balls=%d parts=%d haz=%d proj=%d corr=%d pend=%d lines=%d rings=%d\n", ud, t, g.door.obj, len(g.balls), len(g.parts), len(g.hazards), len(g.projs), g.corrN, len(g.pendX), len(g.lines), len(g.rings))
+				}
+				if t%60 == 0 {
+					t1 := time.Now()
+					g.render()
+					perfR += time.Since(t1).Seconds() * 1000
+					perfRN++
+				}
+				if len(g.balls) > perfBalls {
+					perfBalls = len(g.balls)
+				}
+				if len(g.projs) > perfProj {
+					perfProj = len(g.projs)
+				}
+				key := lv*10 + g.door.obj
+				if os.Getenv("NOSHOT") != "" {
+					key = -1
+				}
+				if key >= 0 && t == 40 && (lv == 1 || lv == 8 || lv == 14) && g.st == ST_PLAY {
+					g.render()
+					shot(fmt.Sprintf("/tmp/s_banner%02d.png", lv))
+				}
+				if key >= 0 && t == 60*25 && !shots[key] && g.st == ST_PLAY {
+					shots[key] = true
+					g.render()
+					shot(fmt.Sprintf("/tmp/s_l%02d_%d.png", lv, g.door.obj))
+				}
+				if key >= 0 && (t == 60*8 || t == 60*40) && g.door.obj == OBJ_BOSS && g.st == ST_PLAY {
+					g.render()
+					shot(fmt.Sprintf("/tmp/s_boss%d_%d.png", lv, t/60))
+				}
+				in.endFrame()
+				in.l = false
+				if g.st == ST_DOORS || g.st == ST_MERCHANT || g.st == ST_WIN || g.st == ST_OVER || g.floor != lv {
+					done = true
+				}
+			}
+			if !done {
+				fmt.Printf("TIMEOUT score=%.0f/%.0f cnt=%d mult=%.1f ", g.score, g.objNeed, g.objCount, g.bestMult)
+				if g.boss != nil {
+					fmt.Printf("bossHP=%.0f/%.0f ", g.boss.hp, g.boss.max)
+				}
+				// force completion
+				g.st = ST_PLAY
+				g.levelComplete()
+				for g.st == ST_REWARD {
+					g.pickCard(0)
+				}
+			}
+			if os.Getenv("BOSSTEST") != "" && g.door.obj == OBJ_BOSS {
+				fmt.Printf("t=%3ds hearts=%d\n", startFrame/60, g.hearts)
+				return
+			}
+			fmt.Printf("t=%3ds score=%.0f best=x%.1f | update %.2fms (max %.1f) render %.1fms balls<=%d proj<=%d\n", startFrame/60, g.score, g.bestMult,
+				perfU/math.Max(1, float64(perfN)), perfMax, perfR/math.Max(1, float64(perfRN)), perfBalls, perfProj)
+			perfU, perfMax, perfR, perfN, perfRN, perfBalls, perfProj = 0, 0, 0, 0, 0, 0, 0
+		} else if g.st == ST_REWARD {
+			g.pickCard(0)
+		} else if g.st == ST_SWAP {
+			g.doSwap(-1)
+		} else if g.st == ST_MERCHANT {
+			if g.floor == 4 {
+				g.render()
+				shot("/tmp/s_merchant.png")
+			}
+			for k, o := range g.offers {
+				if o.ball != nil && len(g.loadout) >= maxSlots && g.splitters+10 >= o.price {
+					worst := 0
+					for i, sl := range g.loadout {
+						if sl.v.rarity < g.loadout[worst].v.rarity {
+							worst = i
+						}
+					}
+					if g.loadout[worst].v.rarity < o.ball.rarity {
+						g.sellBallAt(worst)
+					}
+				}
+				g.buy(k)
+			}
+			g.st = ST_DOORS
+			if a := g.shopAfter; a != nil {
+				g.shopAfter = nil
+				a()
+			}
+		} else {
+			g.update(dt)
+		}
+	}
+	g.render()
+	shot("/tmp/s_end.png")
+	for k, nm := range []string{"tut", "pix", "balls", "arts"} {
+		g.openBook(k, ST_TITLE)
+		g.bookPage = 0
+		g.render()
+		shot("/tmp/s_book_" + nm + ".png")
+	}
+	g.st = ST_PAUSE
+	g.render()
+	shot("/tmp/s_pausemenu.png")
+	fmt.Println("END state", g.st, "level", g.floor)
+}
+
+func writeWav(path string, s []float32) {
+	b := make([]byte, 44+len(s)*2)
+	copy(b, "RIFF")
+	binary.LittleEndian.PutUint32(b[4:], uint32(36+len(s)*2))
+	copy(b[8:], "WAVEfmt ")
+	binary.LittleEndian.PutUint32(b[16:], 16)
+	binary.LittleEndian.PutUint16(b[20:], 1)
+	binary.LittleEndian.PutUint16(b[22:], 1)
+	binary.LittleEndian.PutUint32(b[24:], mixRate)
+	binary.LittleEndian.PutUint32(b[28:], mixRate*2)
+	binary.LittleEndian.PutUint16(b[32:], 2)
+	binary.LittleEndian.PutUint16(b[34:], 16)
+	copy(b[36:], "data")
+	binary.LittleEndian.PutUint32(b[40:], uint32(len(s)*2))
+	for i, v := range s {
+		binary.LittleEndian.PutUint16(b[44+i*2:], uint16(int16(v*30000)))
+	}
+	os.WriteFile(path, b, 0644)
+}
+
+// fuzz: random input across every game state, catching panics with a stack trace
+func fuzz() {
+	initSounds()
+	resizeFB(640, 380)
+	keys := []int{0x1B, 'I', 0x09, '1', '2', '3', 'Q', 'E', 'F', 'M', 'W', 'A', 'S', 'D', 0x0D, 0x20, 0x11, 0x25, 0x27}
+	total := 0
+	states := map[State]int{}
+	deadline := time.Now().Add(4 * time.Minute)
+	for seed := int64(1); time.Now().Before(deadline); seed++ {
+		rand.Seed(seed)
+		func() {
+			g := newGame()
+			g.meta.Souls = 9999
+			frame := 0
+			defer func() {
+				if r := recover(); r != nil {
+					fmt.Printf("PANIC seed=%d frame=%d state=%d floor=%d: %v\n%s\n", seed, frame, g.st, g.floor, r, debugStack())
+					os.Exit(1)
+				}
+			}()
+			for frame = 0; frame < 4000; frame++ {
+				// random input
+				if rand.Intn(4) == 0 {
+					in.mx, in.my = rand.Intn(fbW), rand.Intn(fbH)
+				}
+				if rand.Intn(10) == 0 {
+					in.l = !in.l
+					in.lPress = in.l
+				}
+				if rand.Intn(15) == 0 {
+					in.r = !in.r
+					in.rPress = in.r
+				}
+				if rand.Intn(20) == 0 {
+					k := keys[rand.Intn(len(keys))]
+					in.press[k] = true
+					in.keys[k] = rand.Intn(2) == 0
+				}
+				if rand.Intn(40) == 0 {
+					in.wheel = rand.Intn(3) - 1
+				}
+				// nudge progress so deep states are reached
+				if g.st == ST_DOORS && g.floor < 2 && rand.Intn(3) == 0 {
+					g.floor = rand.Intn(44)
+					g.endless = g.floor >= 20
+				}
+				// stress every ability on every boss type
+				if g.st == ST_PLAY && g.boss != nil && !g.boss.dead && rand.Intn(120) == 0 {
+					g.execAbility(g.boss, rand.Intn(NAB))
+				}
+				if g.st == ST_PLAY && rand.Intn(900) == 0 {
+					g.levelComplete()
+				}
+				if g.st == ST_PLAY && rand.Intn(500) == 0 {
+					if rand.Intn(2) == 0 {
+						g.addBall(ballCatalog[rand.Intn(len(ballCatalog))], true)
+					} else {
+						g.gainArtifact(artCatalog[rand.Intn(len(artCatalog))])
+					}
+				}
+				if g.st == ST_PLAY && rand.Intn(2500) == 0 && g.boss != nil {
+					g.boss.timeLeft = 1
+				}
+				if g.st == ST_PLAY && rand.Intn(1500) == 0 {
+					g.addBonus(rand.Intn(NBON), 5)
+				}
+				if rand.Intn(1200) == 0 && (g.st == ST_TITLE || g.st == ST_PAUSE) {
+					g.openSettings(g.st)
+					g.setTab = rand.Intn(3)
+				}
+				if g.st == ST_SETTINGS && rand.Intn(200) == 0 {
+					g.setTab = rand.Intn(3)
+					g.set.Pack = rand.Intn(len(packNames))
+					g.repaintAll()
+				}
+				if rand.Intn(1500) == 0 && g.st == ST_PAUSE {
+					g.openBook(rand.Intn(5), ST_PAUSE)
+					g.bookPage = rand.Intn(3)
+				}
+				if g.st == ST_PLAY && rand.Intn(3000) == 0 {
+					g.hurt("fuzz")
+				}
+				if g.st == ST_PLAY && rand.Intn(400) == 0 {
+					g.splitters += 50
+				}
+				g.update(1.0 / 60)
+				g.updateMusic()
+				g.render()
+				in.endFrame()
+				states[g.st]++
+				total++
+			}
+		}()
+	}
+	fmt.Printf("fuzz ok: %d frames, states visited: %v\n", total, states)
+}
+
+func debugStack() string { return string(debug.Stack()) }
+
+// bossAll: fights every boss once with a simple bot (no damage taken) and
+// reports kill time; screenshots at 6 s and during the first ultimate.
+func bossAll() {
+	resizeFB(640, 380)
+	only := -1
+	if v := os.Getenv("ONLY"); v != "" {
+		fmt.Sscan(v, &only)
+	}
+	for k := range bossDefs {
+		if only >= 0 && k != only {
+			continue
+		}
+		g := newGame()
+		g.newRun()
+		tier := 1 + k%3
+		if bossDefs[k].ult {
+			tier = 1 + 2*(k%2)
+		}
+		for i := 0; i < 2+tier; i++ {
+			g.addBall(randomBallOf(rollRarity(0.5)), false)
+		}
+		for i := range g.loadout {
+			g.loadout[i].lvl = 1 + tier
+		}
+		g.mods.dmg += 0.35 * float64(tier)
+		g.mods.maxBalls += tier * 2
+		g.floor = 5*(tier+1) - 1
+		if bossDefs[k].ult {
+			g.floor = 10*((tier+1)/2) - 1
+		}
+		g.offerDoors()
+		g.bossKind = k
+		g.pickDoor(0)
+		if g.boss == nil {
+			g.update(1.0 / 60)
+		}
+		dt := 1.0 / 60
+		ultShot := false
+		t := 0
+		casts := map[int]int{}
+		lastCast := -1
+		for ; t < 60*150 && g.st == ST_PLAY; t++ {
+			b := g.boss
+			w := g.w
+			if b != nil && b.castA >= 0 && b.castA != lastCast {
+				casts[b.castA]++
+			}
+			if b != nil {
+				lastCast = b.castA
+			}
+			if t%120 == 0 && b != nil {
+				best, bd := -1, 1e18
+				for i := range w.mat {
+					if w.mat[i] == EMPTY && w.rev[i] != 0 {
+						x, y := float64(i%w.W), float64(i/w.W)
+						d := math.Abs(math.Hypot(x-b.x, y-b.y) - 18)
+						if d < bd {
+							bd, best = d, i
+						}
+					}
+				}
+				if best >= 0 {
+					g.lx, g.ly = float64(best%w.W)+0.5, float64(best/w.W)+0.5
+				}
+			}
+			g.camX, g.camY = g.lx, g.ly
+			if b != nil {
+				a := math.Atan2(b.y-g.ly, b.x-g.lx) + (rand.Float64()-0.5)*0.5
+				in.mx, in.my = int(float64(fbW)/2+math.Cos(a)*80), int(float64(fbH)/2+math.Sin(a)*80)
+				in.l = true
+			}
+			g.hearts = g.maxHearts
+			g.update(dt)
+			if t == 360 || (!ultShot && b != nil && b.castA >= 0 && isUlt(b.castA) && b.castT < 1.2) {
+				g.render()
+				if t == 360 {
+					shot(fmt.Sprintf("/tmp/b_%02d.png", k))
+				} else {
+					ultShot = true
+					shot(fmt.Sprintf("/tmp/b_%02d_ult.png", k))
+				}
+			}
+			in.endFrame()
+			in.l = false
+		}
+		res := "BESIEGT"
+		if g.st == ST_PLAY {
+			res = fmt.Sprintf("lebt %.0f%%", 100*g.boss.hp/g.boss.max)
+		}
+		var cs []string
+		for a, n := range casts {
+			cs = append(cs, fmt.Sprintf("%s:%d", abilDefs[a].name, n))
+		}
+		sort.Strings(cs)
+		fmt.Printf("%2d %-24s %-9s tier=%d hp=%6.0f t=%3ds %-10s %s\n", k, bossDefs[k].name, archInfo[bossDefs[k].arch].name, g.bossTier(), bossHP(g.bossTier(), bossDefs[k].ult), t/60, res, strings.Join(cs, " "))
+	}
+}
+
+func simMaxLv() int {
+	n := 36
+	if v := os.Getenv("MAXLV"); v != "" {
+		fmt.Sscan(v, &n)
+	}
+	return n
+}
+
+var perfU, perfMax, perfR float64
+var perfN, perfRN, perfBalls, perfProj int
+
+// tutTest plays through the tutorial with simulated mouse and keyboard input
+func tutTest() {
+	resizeFB(640, 380)
+	initSounds()
+	g := newGame()
+	g.meta.Runs, g.meta.TutDone = 0, false
+	g.set.Keys = defaultKeys
+	g.st = ST_TITLE
+	in.press[0x0D] = true
+	g.render() // title: Enter starts the tutorial on the very first game
+	in.endFrame()
+	if g.tut == nil {
+		fmt.Println("FEHLER: erster Start hat kein Tutorial gestartet")
+		return
+	}
+	dt := 1.0 / 60
+	shotStep := -1
+	center := func() { g.camX, g.camY = g.lx, g.ly }
+	scr := func(x, y float64) (int, int) { sx, sy := g.w2s(x, y); return int(sx), int(sy) }
+	nearEmpty := func(tx, ty, d float64) (float64, float64) {
+		w := g.w
+		best, bd := -1, 1e18
+		for i := range w.mat {
+			if w.mat[i] == EMPTY && w.rev[i] != 0 {
+				x, y := float64(i%w.W)+0.5, float64(i/w.W)+0.5
+				if dd := math.Abs(math.Hypot(x-tx, y-ty) - d); dd < bd {
+					bd, best = dd, i
+				}
+			}
+		}
+		return float64(best%w.W) + 0.5, float64(best/w.W) + 0.5
+	}
+	for f := 0; f < 60*400 && g.tut != nil; f++ {
+		t := g.tut
+		if t.step != shotStep && t.t > 1.0 {
+			shotStep = t.step
+			center()
+			g.render()
+			shot(fmt.Sprintf("/tmp/tut_%02d.png", t.step))
+			fmt.Printf("Schritt %2d %-24s erreicht nach %5.1fs\n", t.step+1, tutSteps[t.step].title, float64(f)/60)
+		}
+		if g.st == ST_INV {
+			g.st = ST_PLAY
+		}
+		if g.st == ST_SWAP {
+			g.doSwap(-1)
+		}
+		center()
+		in.l, in.r, in.lPress, in.rPress = false, false, false, false
+		in.keys[0x11] = false
+		in.keys['D'], in.keys['A'], in.keys['W'] = false, false, false
+		if t.doneT <= 0 && t.t > 0.9 {
+			lsx, lsy := scr(g.lx, g.ly)
+			switch t.step {
+			case TS_WELCOME:
+				in.press[0x0D] = true
+			case TS_SLING:
+				ph := int(t.t*60) % 40
+				in.r = ph < 30
+				in.rPress = ph == 0
+				in.mx, in.my = lsx+ph*2, lsy+ph
+			case TS_MOVE:
+				in.keys['D'] = int(t.t*2)%4 != 3
+				in.keys['A'] = int(t.t*2)%4 == 3
+				if int(t.t*60)%50 == 0 {
+					in.press['W'] = true
+					in.keys['W'] = true
+				}
+			case TS_LEFT, TS_COMBO, TS_SWITCH:
+				if t.step == TS_SWITCH || (t.step == TS_COMBO && g.sel == 0) {
+					in.press['2'] = true
+				}
+				a := t.t * 1.7
+				in.mx, in.my = lsx+int(math.Cos(a)*80), lsy+int(math.Sin(a)*80)
+				in.l = true
+			case TS_CTRL:
+				w := g.w
+				for r := 2.0; r < 15; r++ {
+					x, y := int(g.lx+r), int(g.ly)
+					if w.in(x, y) && w.mat[w.idx(x, y)] != EMPTY {
+						w.rev[w.idx(x, y)] = 1
+						in.mx, in.my = scr(float64(x)+0.5, float64(y)+0.5)
+						break
+					}
+				}
+				in.keys[0x11] = true
+			case TS_RUNE, TS_SHARD, TS_CHEST, TS_CORRUPT:
+				if t.tx >= 0 {
+					if math.Hypot(g.lx-t.tx, g.ly-t.ty) > 9 {
+						g.lx, g.ly = nearEmpty(t.tx, t.ty, 6)
+						center()
+						lsx, lsy = scr(g.lx, g.ly)
+					}
+					in.mx, in.my = scr(t.tx, t.ty)
+					in.l = true
+				}
+			case TS_INV:
+				in.press['I'] = true
+			case TS_BOSS:
+				if b := g.boss; b != nil && !b.dead {
+					in.mx, in.my = scr(b.x, b.y)
+					in.l = true
+				}
+			case TS_DONE:
+				center()
+				g.render()
+				shot("/tmp/tut_13.png")
+				in.press[0x0D] = true
+			}
+		}
+		g.update(dt)
+		if t.step == TS_SWITCH && f%120 == 0 {
+			fmt.Printf("   switch sel=%d loadout=%d shots=%d/%d balls=%d st=%d aiming=%v fireCD=%.2f\n", g.sel, len(g.loadout), g.shots, t.shots0, len(g.balls), g.st, g.aiming, g.fireCD)
+		}
+		if t.step == TS_COMBO && f%300 == 0 {
+			fmt.Printf("   kombo x%.2f best x%.2f balls=%d shots=%d mined=%d st=%d\n", g.mult, g.bestMult, len(g.balls), g.shots, g.mined, g.st)
+		}
+		in.endFrame()
+	}
+	fmt.Println("Tutorial beendet:", g.tut == nil, "Status", g.st, "TutDone", g.meta.TutDone)
+}
+
+func itemSheet() {
+	resizeFB(960, 600)
+	newGame()
+	for page := 0; page < 2; page++ {
+		for i := range fb {
+			fb[i] = 0x1c1c1c
+		}
+		for k := 0; k < 40; k++ {
+			x := 6 + (k%4)*238
+			y := 6 + (k/4)*59
+			box(x, y, 232, 55, 0)
+			if page == 0 {
+				v := ballCatalog[(k*6+1)%len(ballCatalog)]
+				if k < 13 {
+					v = ballCatalog[k]
+				}
+				drawBallTex(float64(x+20), float64(y+22), 13, v, 0.3)
+				drawText(x+40, y+8, clip(v.name, 188), rarInfo[v.rarity].col, 1)
+				for i, t := range v.traits {
+					drawText(x+40, y+19+i*9, clip(traitSign(t)+traits[t].desc, 188), map[bool]uint32{true: cGreen, false: cRedL}[traits[t].power > 0], 1)
+				}
+			} else {
+				a := artCatalog[(k*9+2)%len(artCatalog)]
+				drawArtIcon(x+20, y+22, 3, a)
+				drawText(x+40, y+8, clip(a.name, 188), rarInfo[a.rarity].col, 1)
+				for i, l := range strings.Split(a.desc(), "\n") {
+					if i < 3 {
+						c := uint32(cGreen)
+						if strings.HasPrefix(l, "-") {
+							c = cRedL
+						}
+						drawText(x+40, y+19+i*9, clip(l, 188), c, 1)
+					}
+				}
+			}
+		}
+		shot(fmt.Sprintf("/tmp/items%d.png", page))
+	}
+	// statistics
+	pos, neg, mix := 0, 0, 0
+	for _, v := range ballCatalog {
+		np, nn := 0, 0
+		for _, t := range v.traits {
+			if traits[t].power > 0 {
+				np++
+			} else {
+				nn++
+			}
+		}
+		switch {
+		case nn == 0:
+			pos++
+		case np == 0:
+			neg++
+		default:
+			mix++
+		}
+	}
+	names := map[string]bool{}
+	for _, v := range ballCatalog {
+		names[v.name] = true
+	}
+	effB := map[string]bool{}
+	for _, v := range ballCatalog {
+		tr := append([]int(nil), v.traits...)
+		sort.Ints(tr)
+		k := fmt.Sprint(tr)
+		if len(tr) == 0 {
+			k = fmt.Sprint("b", v.base)
+		}
+		effB[k] = true
+	}
+	fmt.Printf("Kugeln mit einzigartigen Effekten: %d\n", len(effB))
+	effA := map[string]bool{}
+	for _, a := range artCatalog {
+		var ks []string
+		for _, e := range a.effects {
+			ks = append(ks, fmt.Sprintf("%d%v", e.stat, e.amt > 0))
+		}
+		sort.Strings(ks)
+		effA[strings.Join(ks, ",")] = true
+	}
+	fmt.Printf("Artefakte mit einzigartigen Effekten: %d\n", len(effA))
+	fmt.Printf("Kugeln: %d (Namen einzigartig: %d) positiv/ohne=%d negativ=%d gemischt=%d\n", len(ballCatalog), len(names), pos, neg, mix)
+	pos, neg, mix = 0, 0, 0
+	an := map[string]bool{}
+	for _, a := range artCatalog {
+		an[a.name] = true
+		np := len(a.effects) - a.neg
+		switch {
+		case a.neg == 0:
+			pos++
+		case np == 0:
+			neg++
+		default:
+			mix++
+		}
+	}
+	fmt.Printf("Artefakte: %d (Namen einzigartig: %d) positiv=%d verflucht=%d gemischt=%d\n", len(artCatalog), len(an), pos, neg, mix)
+}

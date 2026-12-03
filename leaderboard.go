@@ -1,0 +1,316 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"math"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Online leaderboard (dreamlo.com, free tier: top 25, plain http).
+// Score = total points of a run, "seconds" field = reached stage.
+const (
+	dlPrivate = "2X_eziDTGUiQn59-YuRmXgY6FdaLctQUewaJTqxMZLFw"
+	dlPublic  = "6b1181f28f40bba05085a0c7"
+	dlBase    = "http://dreamlo.com/lb/"
+)
+
+type lbEntry struct {
+	name  string
+	score int
+	stage int
+	note  string
+	cc    string
+	prof  *Profile
+}
+
+var lb struct {
+	mu        sync.Mutex
+	entries   []lbEntry
+	loading   bool
+	err       string
+	fetched   time.Time
+	submitMsg string
+	submitOK  bool
+}
+
+var httpc = &http.Client{Timeout: 8 * time.Second}
+
+// lbFetch loads the list in the background
+func lbFetch() {
+	lb.mu.Lock()
+	if lb.loading {
+		lb.mu.Unlock()
+		return
+	}
+	lb.loading, lb.err = true, ""
+	lb.mu.Unlock()
+	go func() {
+		entries, err := lbGet()
+		lb.mu.Lock()
+		defer lb.mu.Unlock()
+		lb.loading = false
+		if err != nil {
+			lb.err = "Keine Verbindung zur Bestenliste"
+			return
+		}
+		lb.entries, lb.fetched = entries, time.Now()
+	}()
+}
+
+func lbGet() ([]lbEntry, error) {
+	resp, err := httpc.Get(dlBase + dlPublic + "/pipe")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+	if err != nil {
+		return nil, err
+	}
+	var out []lbEntry
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		f := strings.Split(strings.TrimSpace(line), "|")
+		if len(f) < 3 {
+			continue
+		}
+		sc, _ := strconv.Atoi(f[1])
+		st, _ := strconv.Atoi(f[2])
+		e := lbEntry{name: strings.ReplaceAll(f[0], "+", " "), score: sc, stage: st}
+		if len(f) > 3 {
+			e.note = f[3]
+			parts := strings.Split(e.note, "-")
+			e.note = parts[0]
+			if len(parts) > 1 {
+				e.cc = parts[1]
+			}
+			if len(parts) > 2 {
+				e.prof = decodeProfile(parts[2])
+				if e.prof != nil {
+					e.prof.Country = len(countries) - 1
+					for ci, c := range countries {
+						if c.code == e.cc {
+							e.prof.Country = ci
+						}
+					}
+				}
+			}
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+// lbSubmit sends the result of a run in the background
+func lbSubmit(name string, score float64, stage int, endless bool, cc string, look *Profile) {
+	name = cleanName(name)
+	if name == "" || score < 1 {
+		return
+	}
+	sc := int(math.Min(score, 2147483647))
+	note := "normal"
+	if endless {
+		note = "endlos"
+	}
+	if len(cc) != 2 || cc == "--" {
+		cc = "XX"
+	}
+	note += "-" + cc + "-" + encodeProfile(look)
+	lb.mu.Lock()
+	lb.submitMsg, lb.submitOK = "Wird eingetragen...", false
+	lb.mu.Unlock()
+	go func() {
+		u := fmt.Sprintf("%s%s/add/%s/%d/%d/%s", dlBase, dlPrivate, url.PathEscape(name), sc, stage, note)
+		resp, err := httpc.Get(u)
+		lb.mu.Lock()
+		if err != nil {
+			lb.submitMsg, lb.submitOK = "Bestenliste nicht erreichbar", false
+			lb.mu.Unlock()
+			return
+		}
+		resp.Body.Close()
+		lb.submitMsg, lb.submitOK = "In der Online-Bestenliste eingetragen!", true
+		lb.mu.Unlock()
+		lbFetch()
+	}()
+}
+
+// cleanName keeps names safe for the leaderboard URL
+func cleanName(s string) string {
+	var b strings.Builder
+	n := 0
+	for _, r := range strings.TrimSpace(s) {
+		if n >= 14 {
+			break
+		}
+		if r == '*' || r == '/' || r == '\\' || r == '|' || r == '?' || r == '#' || r == '%' || r < 32 {
+			continue
+		}
+		b.WriteRune(r)
+		n++
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// textField: single line text input; returns true when Enter was pressed
+func textField(x, y, w int, s *string, active bool) bool {
+	box(x, y, w, 17, map[bool]uint32{true: cYellow, false: cGrey2}[active])
+	if active {
+		for _, r := range in.chars {
+			if len([]rune(*s)) < 14 && r != '*' && r != '/' && r != '|' {
+				*s += string(r)
+			}
+		}
+		if in.press[0x08] && len(*s) > 0 {
+			rs := []rune(*s)
+			*s = string(rs[:len(rs)-1])
+		}
+	}
+	t := *s
+	if active && int(blinkT*2)%2 == 0 {
+		t += "_"
+	}
+	drawText(x+6, y+5, t, cWhite, 1)
+	return active && in.press[0x0D]
+}
+
+// renderLeaderboard: title menu screen with the online top 25
+func (g *Game) renderLeaderboard() {
+	bx, by, bw, bh := 30, 12, fbW-60, fbH-24
+	boxT(bx, by, bw, bh, "ONLINE-BESTENLISTE", cYellow)
+	drawText(bx+14, by+16, "Dein Name:", cGrey3, 1)
+	if textField(bx+80, by+11, 140, &g.nameEdit, true) || btn(button{bx + 228, by + 11, 70, 17, "SPEICHERN"}, false) {
+		if n := cleanName(g.nameEdit); n != "" {
+			g.meta.Name = n
+			g.nameEdit = n
+			g.saveMeta()
+			playSound(sndPick)
+		}
+	}
+	if g.meta.Name == "" {
+		drawText(bx+306, by+16, "Ohne Namen wird nichts eingetragen", cRedL, 1)
+	}
+	lb.mu.Lock()
+	entries := append([]lbEntry(nil), lb.entries...)
+	loading, err := lb.loading, lb.err
+	lb.mu.Unlock()
+	y := by + 38
+	drawText(bx+20, y, "PLATZ", cGrey2, 1)
+	drawText(bx+80, y, "NAME", cGrey2, 1)
+	drawText(bx+bw-310, y, "LAND", cGrey2, 1)
+	drawText(bx+bw-250, y, "STUFE", cGrey2, 1)
+	drawText(bx+bw-150, y, "PUNKTE", cGrey2, 1)
+	y += 12
+	fillRect(bx+14, y-2, bw-28, 1, cGrey1)
+	switch {
+	case loading && len(entries) == 0:
+		drawTextC(fbW/2, y+40, "Lade Bestenliste...", cGrey3, 1)
+	case err != "" && len(entries) == 0:
+		drawTextC(fbW/2, y+40, err, cRedL, 1)
+	case len(entries) == 0:
+		drawTextC(fbW/2, y+40, "Noch keine Einträge - sei der Erste!", cGrey3, 1)
+	}
+	rowH := 17
+	maxRows := (by + bh - 34 - y) / rowH
+	maxScroll := maxi(0, len(entries)-maxRows)
+	g.lbScroll = maxi(0, minI(maxScroll, g.lbScroll-in.wheel))
+	if maxScroll > 0 {
+		drawTextC(fbW/2, by+bh-21, fmt.Sprintf("Mausrad: Platz %d-%d von %d", g.lbScroll+1, minI(len(entries), g.lbScroll+maxRows), len(entries)), cGrey2, 1)
+	}
+	for j := 0; j < maxRows && g.lbScroll+j < len(entries); j++ {
+		i := g.lbScroll + j
+		e := entries[i]
+		ry := y + j*rowH + 4
+		c := uint32(cWhite)
+		switch i {
+		case 0:
+			c = cYellow
+		case 1:
+			c = 0xd0d0e0
+		case 2:
+			c = 0xd09060
+		}
+		if strings.EqualFold(e.name, g.meta.Name) && g.meta.Name != "" {
+			fillRect(bx+14, ry-6, bw-28, rowH, 0x2a3a2a)
+		}
+		drawText(bx+24, ry, fmt.Sprintf("%2d.", i+1), c, 1)
+		if e.prof != nil {
+			drawAvatar(bx+60, ry+11, 1, e.prof, 0, false, false, g.time)
+		} else {
+			drawTextC(bx+60, ry, "?", cGrey2, 1)
+		}
+		drawText(bx+80, ry, clip(e.name, bw-400), c, 1)
+		if e.cc != "" {
+			drawText(bx+bw-306, ry, clip(e.cc, 30), c, 1)
+		}
+		st := fmt.Sprint(e.stage)
+		if e.note == "endlos" {
+			st += " ∞"
+		}
+		drawText(bx+bw-250, ry, strings.ReplaceAll(st, "∞", "E"), c, 1)
+		drawText(bx+bw-150, ry, fmtNum(float64(e.score)), c, 1)
+	}
+	if btn(button{bx + 14, by + bh - 26, 104, 17, "AKTUALISIEREN"}, false) {
+		lbFetch()
+	}
+	if btn(button{bx + bw - 120, by + bh - 26, 104, 17, "ZURÜCK"}, true) || in.press[0x1B] {
+		g.st = ST_TITLE
+	}
+}
+
+func (g *Game) openLeaderboard() {
+	g.nameEdit = g.meta.Name
+	g.st = ST_LB
+	lbFetch()
+}
+
+// myCC: country code of the local profile for leaderboard entries
+func (g *Game) myCC() string {
+	return countries[g.prof().Country%len(countries)].code
+}
+
+const b62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_."
+
+func profFields(p *Profile) []*int {
+	return []*int{&p.Country, &p.Race, &p.Skin, &p.Hair, &p.HairCol, &p.Beard, &p.Hat, &p.HatCol,
+		&p.Eyes, &p.EyeCol, &p.Top, &p.TopCol, &p.Pants, &p.Boots, &p.Pack, &p.Flame, &p.Lamp}
+}
+
+// encodeProfile packs the look into 17 base-64 characters for dreamlo
+// (the country is restored from the separate country code)
+func encodeProfile(p *Profile) string {
+	if p == nil {
+		return ""
+	}
+	q := *p
+	q.Country = 0 // carried by the country code instead
+	var b []byte
+	for _, f := range profFields(&q) {
+		b = append(b, b62[(*f%64+64)%64])
+	}
+	return string(b)
+}
+
+func decodeProfile(s string) *Profile {
+	p := &Profile{Set: true}
+	fs := profFields(p)
+	if len(s) != len(fs) {
+		return nil
+	}
+	for i, f := range fs {
+		v := strings.IndexByte(b62, s[i])
+		if v < 0 {
+			return nil
+		}
+		*f = v
+	}
+	if p.Race >= len(races) {
+		p.Race = 0
+	}
+	return p
+}
