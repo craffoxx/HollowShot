@@ -168,7 +168,11 @@ func main() {
 		resizeFB(640, 380)
 		g := newGame()
 		g.meta.Name = "Dennis"
+		g.meta.Runs, g.meta.SeenVer = 5, "1.3.0-beta"
 		g.st = ST_TITLE
+		g.render()
+		shot("/tmp/p_changelog.png")
+		g.meta.SeenVer = gameVersion
 		in.mx, in.my = 0, 0
 		g.render()
 		shot("/tmp/p_title.png")
@@ -339,6 +343,95 @@ func main() {
 			}
 		}
 		fmt.Println("mixer ok, voices", len(voices), "near-clip samples", clip)
+		return
+	}
+	if os.Getenv("BALLSHEET") != "" {
+		resizeFB(640, 380)
+		buildBallCatalog()
+		fillRect(0, 0, fbW, fbH, 0x10181a)
+		i := 0
+		for _, v := range ballCatalog {
+			if len(v.traits) != 0 {
+				continue
+			}
+			x, y := 10+(i%6)*105, 8+(i/6)*37
+			drawBallTex(float64(x+12), float64(y+12), 10, v, 0.7)
+			drawText(x+26, y+8, clip(v.name, 78), cWhite, 1)
+			i++
+		}
+		shot("/tmp/ballsheet.png")
+		return
+	}
+	if os.Getenv("TYPETEST") != "" {
+		resizeFB(640, 380)
+		for _, boss := range []bool{false, true} {
+			for t := 0; t < NB; t++ {
+				rand.Seed(int64(t))
+				g := newGame()
+				g.newRun()
+				g.floor = 4
+				ob := OBJ_SURVIVE
+				if boss {
+					g.floor = 5
+					ob = OBJ_BOSS
+				}
+				g.door = Door{obj: ob, biome: 1, reward: R_SHARDS, reward2: -1}
+				g.loadLevel()
+				g.st = ST_PLAY
+				var bv *BallVar
+				for _, v := range ballCatalog {
+					if v.base == t && len(v.traits) == 0 {
+						bv = v
+					}
+				}
+				sl := Slot{bv, 3}
+				g.loadout = []Slot{sl}
+				g.sel = 0
+				m0 := g.mined
+				bhp := 0.0
+				if g.boss != nil {
+					bhp = g.boss.hp
+				}
+				maxB := 0
+				for f := 0; f < 60*8 && g.st == ST_PLAY; f++ {
+					g.hearts = g.maxHearts
+					if f%45 == 0 {
+						a := float64(f) * 0.37
+						if g.boss != nil {
+							a = math.Atan2(g.boss.y-g.ly, g.boss.x-g.lx) + (rand.Float64()-0.5)*0.6
+						}
+						g.spawnBall(sl, g.lx, g.ly, a)
+					}
+					g.update(1.0 / 60)
+					if len(g.balls) > maxB {
+						maxB = len(g.balls)
+					}
+					if f == 200 && t >= B_BOOM && !boss {
+						g.render()
+					}
+				}
+				bd := 0.0
+				if g.boss != nil {
+					bd = bhp - g.boss.hp
+				}
+				fmt.Printf("%v %-18s pixel=%5d bossdmg=%7.0f maxballs=%d st=%d\n", boss, ballDefs[t].name, g.mined-m0, bd, maxB, g.st)
+			}
+		}
+		return
+	}
+	if os.Getenv("DUMP") != "" {
+		buildBallCatalog()
+		buildArtCatalog()
+		fb, _ := os.Create("/tmp/balls.tsv")
+		for i, v := range ballCatalog {
+			fmt.Fprintf(fb, "%d\t%s\t%s\t%d\t%s\n", i, v.name, rarInfo[v.rarity].name, v.base, strings.ReplaceAll(v.desc(), "\n", " | "))
+		}
+		fb.Close()
+		fa, _ := os.Create("/tmp/arts.tsv")
+		for i, a := range artCatalog {
+			fmt.Fprintf(fa, "%d\t%s\t%s\t%s\n", i, a.name, rarInfo[a.rarity].name, strings.ReplaceAll(a.desc(), "\n", " | "))
+		}
+		fa.Close()
 		return
 	}
 	if os.Getenv("CATALOG") != "" {

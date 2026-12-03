@@ -412,6 +412,13 @@ func (g *Game) drawBall(b *Ball) {
 		c = ballColor(B_PRISM, g.time+b.age)
 	}
 	br := math.Max(2, z*0.75)
+	if b.ck != CK_NONE {
+		g.drawChild(b, sx, sy, br)
+		return
+	}
+	if b.scale > 0 {
+		br *= b.scale
+	}
 	if b.maxAge-b.age < 1 && int(g.time*14)%2 == 0 {
 		return
 	}
@@ -487,6 +494,9 @@ func (g *Game) drawBall(b *Ball) {
 		fillEllipse(sx-rx*0.15, sy-ry*0.15, rx*0.78, ry*0.78, c)
 		hs := int(math.Max(1, br/3))
 		fillRect(int(sx-rx*0.45), int(sy-ry*0.5), hs, hs, cWhite)
+	}
+	if newTypeOf[b.t] != nil {
+		g.drawNewExtra(b, sx, sy, br)
 	}
 	switch b.t {
 	case B_DIR:
@@ -1220,6 +1230,17 @@ func (g *Game) scanlines() {
 }
 
 func (g *Game) renderTitle() {
+	if g.changelogPending() {
+		// the title stays visible but inert while the update popup is open
+		mx, my, click := in.mx, in.my, in.lPress
+		enter := in.press[0x0D]
+		in.mx, in.my, in.lPress = -999, -999, false
+		in.press[0x0D], in.press[0x20] = false, false
+		defer func() {
+			in.mx, in.my = mx, my
+			g.renderChangelog(mx, my, click, enter)
+		}()
+	}
 	sc := 7
 	if fbW < 600 {
 		sc = 5
@@ -1414,14 +1435,19 @@ func (g *Game) renderHelp() {
 	short := []string{"Viel Ausdauer", "Gerade Linien, hoher Schaden", "Blitze in nahe Pixel", "Gift breitet sich aus",
 		"Explodiert bei Aufprall", "Bohrt durch Gestein", "Teilt sich bei Treffern", "Friert ein, 3x Schaden",
 		"Brand, stark bei Holz", "Gleitet durch alles", "Schwarzes Loch", "Rotierende Laser", "Stärker durch Nachteile"}
-	box(bx, 150, bw, ((NB+1)/2)*13+12, 0)
+	box(bx, 150, bw, ((len(short)+1)/2)*13+26, 0)
 	colW := bw / 2
-	for t := 0; t < NB; t++ {
-		x := bx + 8 + (t%2)*colW
-		y := 157 + (t/2)*13
+	drawText(bx+8, 157+((len(short)+1)/2)*13, fmt.Sprintf("... und %d weitere Kugelarten mit eigenen Mechaniken - siehe Sammlung.", NB-len(short)), cGrey3, 1)
+	for i := 0; i < len(short); i++ {
+		t := i
+		if i == len(short)-1 {
+			t = B_PARIA
+		}
+		x := bx + 8 + (i%2)*colW
+		y := 157 + (i/2)*13
 		ballSprite(float64(x)+4, float64(y)+3, 3.5, ballColor(t, g.ttime))
 		drawText(x+12, y, ballDefs[t].name, ballColor(t, g.ttime), 1)
-		drawText(x+104, y, short[t], cGrey3, 1)
+		drawText(x+104, y, short[i], cGrey3, 1)
 	}
 	if btn(button{fbW/2 - 60, fbH - 28, 120, 16, "ZURÜCK"}, true) {
 		g.st = ST_TITLE

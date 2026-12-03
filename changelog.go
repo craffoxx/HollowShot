@@ -1,0 +1,87 @@
+package main
+
+import "strings"
+
+// changelog: newest version first. Shown once as a popup on the title
+// screen after the game was updated.
+var changelog = []struct {
+	ver   string
+	lines []string
+}{
+	{"1.4.0-beta", []string{
+		"60 komplett verschiedene Kugel-Typen: 47 neue mit eigener Mechanik,",
+		"  z. B. Bumerang, Teleport, Trabant, Laser, Sägeblatt, Anker, Geschütz,",
+		"  Minen, Planet, Plasma, Zwilling, Schrot, Schwarm, Würfel und Zeit.",
+		"300 Kugeln: jeder Typ kommt mit 4-5 Varianten mit Bonuseffekten.",
+		"Keine doppelten Effekte mehr: Varianten eines Typs unterscheiden sich",
+		"  immer in mindestens zwei Effekten, keine steckt in einer anderen.",
+		"Artefakte: keine Teilmengen oder Kopien mehr (2-3 Effekte je Artefakt).",
+		"Neues Update-Fenster mit allen Änderungen (dieses hier).",
+	}},
+	{"1.3.0-beta", []string{
+		"Charakter-Profil: Name, Herkunft, 12 Völker, viele Anpassungen.",
+		"Deine Figur erscheint im Spiel und in der Online-Bestenliste.",
+		"Automatische Updates über GitHub.",
+	}},
+}
+
+// changelogLines: all changes newer than the version the player last saw
+func changelogLines(seen string) []string {
+	var out []string
+	for _, c := range changelog {
+		if seen != "" && !versionNewer(c.ver, seen) {
+			break
+		}
+		out = append(out, "@"+versionLabel(c.ver))
+		out = append(out, c.lines...)
+	}
+	return out
+}
+
+func (g *Game) changelogPending() bool {
+	if g.meta.SeenVer == gameVersion {
+		return false
+	}
+	if g.meta.Runs == 0 && !g.meta.TutDone {
+		// brand-new player: nothing to compare with
+		g.meta.SeenVer = gameVersion
+		g.saveMeta()
+		return false
+	}
+	return true
+}
+
+// renderChangelog draws the popup over the title screen
+func (g *Game) renderChangelog(mx, my int, click, enter bool) {
+	lines := changelogLines(g.meta.SeenVer)
+	if len(lines) > 22 {
+		lines = append(lines[:21], "...")
+	}
+	blendRect(0, 0, fbW, fbH, cBlack, 0.6)
+	w := 470
+	h := 50 + len(lines)*11
+	x, y := (fbW-w)/2, (fbH-h)/2
+	boxT(x, y, w, h, "UPDATE INSTALLIERT", cYellow)
+	yy := y + 14
+	for _, l := range lines {
+		if strings.HasPrefix(l, "@") {
+			drawText(x+12, yy, "Neu in "+l[1:], cYellow, 1)
+		} else {
+			drawText(x+12, yy, clip(l, w-24), cWhite, 1)
+		}
+		yy += 11
+	}
+	bx, by := x+w/2-50, y+h-24
+	hov := inRect(mx, my, bx, by, 100, 16)
+	c := uint32(cGrey2)
+	if hov {
+		c = cYellow
+	}
+	box(bx, by, 100, 16, c)
+	drawTextC(bx+50, by+4, "OK", c, 1)
+	if (hov && click) || enter {
+		g.meta.SeenVer = gameVersion
+		g.saveMeta()
+		g.lockInput()
+	}
+}

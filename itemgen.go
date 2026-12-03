@@ -91,7 +91,7 @@ func buildBallCatalog() {
 		if len(tr) == 0 {
 			key = fmt.Sprint("base", base)
 		}
-		if seen[key] {
+		if seen[key] || (len(tr) > 0 && !ballDistinct(base, tr)) {
 			return nil
 		}
 		v := &BallVar{id: len(ballCatalog), base: base, traits: tr}
@@ -159,24 +159,85 @@ func buildBallCatalog() {
 		}
 		return out
 	}
-	// fixed shares: 300 balls = 13 basics + 162 positive + 25 negative + 100 mixed
+	// 300 balls = 59 basic types + Paria + 240 variants with bonus effects
+	// (135 positive, 21 negative, 84 mixed); the types take turns so every
+	// type gets the same number of variants
+	rr := 0
 	fill := func(n int, gen func(used map[int]bool) []int) {
-		for made, tries := 0, 0; made < n && tries < 20000; tries++ {
-			used := map[int]bool{}
-			tr := gen(used)
-			if len(tr) == 0 {
-				continue
-			}
-			sort.Ints(tr)
-			if add(r.Intn(NB-1), tr, "") != nil {
-				made++
+		for made, guard := 0, 0; made < n && guard < 5000; guard++ {
+			base := rr % (NB - 1)
+			rr++
+			for tries := 0; tries < 300; tries++ {
+				used := map[int]bool{}
+				tr := gen(used)
+				if len(tr) == 0 {
+					continue
+				}
+				sort.Ints(tr)
+				if add(base, tr, "") != nil {
+					made++
+					break
+				}
 			}
 		}
 	}
-	fill(162, func(u map[int]bool) []int { return pick(pos, 1+r.Intn(2)+r.Intn(2), u) })
-	fill(25, func(u map[int]bool) []int { return pick(neg, 1+r.Intn(2), u) })
-	fill(100, func(u map[int]bool) []int { return append(pick(pos, 1+r.Intn(2), u), pick(neg, 1, u)...) })
+	fill(135, func(u map[int]bool) []int { return pick(pos, 1+r.Intn(2)+r.Intn(2), u) })
+	fill(21, func(u map[int]bool) []int { return pick(neg, 1+r.Intn(2), u) })
+	fill(84, func(u map[int]bool) []int { return append(pick(pos, 1+r.Intn(2), u), pick(neg, 1, u)...) })
 	rankBalls()
+}
+
+// baseDup: traits that only repeat what the base type already does
+var baseDup = map[int][]int{
+	B_POISON: {T_GIFTIG, T_KOSMISCH},
+	B_FIRE:   {T_BRENNEND, T_KOSMISCH},
+	B_FROST:  {T_EISIG, T_KOSMISCH},
+	B_LIGHT:  {T_GELADEN},
+	B_SPLIT:  {T_SPALTEND},
+	B_BOMB:   {T_EXPLOSIV},
+}
+
+// setDiff counts the elements that are in exactly one of the two sets
+func setDiff(a, b []int) (onlyA, onlyB int) {
+	in := map[int]int{}
+	for _, x := range a {
+		in[x] |= 1
+	}
+	for _, x := range b {
+		in[x] |= 2
+	}
+	for _, v := range in {
+		switch v {
+		case 1:
+			onlyA++
+		case 2:
+			onlyB++
+		}
+	}
+	return
+}
+
+// ballDistinct: a new ball must not repeat its base effect, must differ from
+// every ball of the same type in at least two effects and must not be a
+// subset (or superset) of another one
+func ballDistinct(base int, tr []int) bool {
+	for _, d := range baseDup[base] {
+		for _, t := range tr {
+			if t == d {
+				return false
+			}
+		}
+	}
+	for _, o := range ballCatalog {
+		if o.base != base || len(o.traits) == 0 {
+			continue
+		}
+		a, b := setDiff(tr, o.traits)
+		if a == 0 || b == 0 || a+b < 2 {
+			return false
+		}
+	}
+	return true
 }
 
 func absf(x float64) float64 {
@@ -352,8 +413,38 @@ var curseGen = []string{"des Unglücks", "der Verdammnis", "des Fluchs", "der Qu
 
 func adjForm(a string, g int) string { return a + []string{"er", "e", "es"}[g] }
 
+var artKeys [][]string
+
+// artDistinct: an artifact's effects must not be a subset or superset of
+// another artifact's effects (amounts ignored)
+func artDistinct(ks []string) bool {
+	for _, o := range artKeys {
+		in := map[string]int{}
+		for _, k := range ks {
+			in[k] |= 1
+		}
+		for _, k := range o {
+			in[k] |= 2
+		}
+		a, b := 0, 0
+		for _, v := range in {
+			if v == 1 {
+				a++
+			} else if v == 2 {
+				b++
+			}
+		}
+		if a == 0 || b == 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func buildArtCatalog() {
 	artCatalog = nil
+	// the multiplier crystal from the shop counts as an existing artifact
+	artKeys = [][]string{{fmt.Sprintf("%d%v", S_MULTMAX, true)}}
 	r := rand.New(rand.NewSource(66231))
 	seen := map[string]bool{}
 	names := map[string]bool{}
@@ -374,11 +465,13 @@ func buildArtCatalog() {
 			}
 		}
 		npos, nneg := plan[pi].pos, plan[pi].neg
+		// sizes are chosen so that no artifact can be contained in another:
+		// boons 2-3 effects, cursed 2 drawbacks, mixed 2+1
 		if npos == 1 {
-			npos += r.Intn(2) + r.Intn(2) // 1 to 3 boons
+			npos += 1 + r.Intn(2)
 		}
 		if npos == 0 {
-			nneg += r.Intn(2) // cursed: 1 or 2 drawbacks
+			nneg = 2
 		}
 		before := len(artCatalog)
 		var eff []Effect
@@ -415,7 +508,7 @@ func buildArtCatalog() {
 		}
 		sort.Strings(ks)
 		key := strings.Join(ks, ",")
-		if seen[key] {
+		if seen[key] || !artDistinct(ks) {
 			continue
 		}
 		a := &Artifact{effects: eff}
@@ -449,6 +542,7 @@ func buildArtCatalog() {
 			continue
 		}
 		seen[key] = true
+		artKeys = append(artKeys, ks)
 		names[a.name] = true
 		a.c1 = th.col
 		if npos == 0 {

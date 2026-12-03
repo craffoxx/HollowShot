@@ -100,6 +100,10 @@ func drawBallTex(cx, cy, r float64, v *BallVar, t float64) {
 			a := float64(k)*math.Pi/2 + t
 			fillCircle(cx+math.Cos(a)*r*0.4, cy+math.Sin(a)*r*0.4, r*0.25, ballColor(B_PRISM, t+float64(k)*0.4))
 		}
+	default:
+		if nt := newTypeOf[l.pat]; nt != nil {
+			drawMotif(nt.motif, cx, cy, r, c1, c2, c3, t, px)
+		}
 	case B_PARIA: // dark core with a red eye and cracks
 		fillCircle(cx, cy, r*0.8, 0x2a0610)
 		fillCircle(cx, cy, r*0.32, cRedL)
@@ -220,5 +224,204 @@ func drawArtIcon(cx, cy, s int, a *Artifact) {
 	}
 	if a.pur > 0 { // purified by the Paria ball: little red eye mark
 		fillRect(x0+9*s-1, y0, 3, 3, cRedL)
+	}
+}
+
+// drawMotif: base pattern of the hand-made ball types (one per type)
+func drawMotif(m int, cx, cy, r float64, c1, c2, c3 uint32, t float64, px func(x, y float64, c uint32)) {
+	line := func(x0, y0, x1, y1 float64, c uint32) {
+		for s := 0.0; s <= 1; s += 0.12 {
+			px(x0+(x1-x0)*s, y0+(y1-y0)*s, c)
+		}
+	}
+	ring := func(rr float64, c uint32, step float64) {
+		for a := 0.0; a < 6.283; a += step {
+			px(math.Cos(a)*rr, math.Sin(a)*rr, c)
+		}
+	}
+	switch m {
+	case 0: // boomerang
+		line(-0.5, 0.4, 0, -0.3, c3)
+		line(0, -0.3, 0.5, 0.4, c3)
+	case 1: // zigzag
+		line(-0.6, 0.2, -0.2, -0.3, c3)
+		line(-0.2, -0.3, 0.2, 0.3, c3)
+		line(0.2, 0.3, 0.6, -0.2, c3)
+	case 2: // spiral
+		for a := 0.0; a < 10; a += 0.5 {
+			px(math.Cos(a+t*3)*a/15, math.Sin(a+t*3)*a/15, c3)
+		}
+	case 3: // spring bands
+		for y := -0.5; y <= 0.5; y += 0.33 {
+			line(-0.5, y, 0.5, y+0.12, c2)
+		}
+	case 4: // wave
+		for x := -0.7; x <= 0.7; x += 0.12 {
+			px(x, math.Sin(x*7+t*6)*0.25, c3)
+		}
+	case 5: // rocket nose
+		line(-0.5, 0.5, 0.5, -0.5, c3)
+		px(0.35, -0.5, cWhite)
+		px(-0.5, 0.35, cYellow)
+	case 6: // heavy dots
+		fillCircle(cx-r*0.25, cy+r*0.2, r*0.22, c2)
+		fillCircle(cx+r*0.3, cy-r*0.15, r*0.18, c2)
+	case 7: // dashed ring
+		ring(0.55, c3, 0.9)
+	case 8: // pendulum bar
+		line(0, -0.6, math.Sin(t*5)*0.4, 0.4, c3)
+	case 9: // orbit
+		ring(0.55, c2, 0.5)
+		px(math.Cos(t*4)*0.55, math.Sin(t*4)*0.55, cWhite)
+	case 10: // horseshoe
+		for a := 0.0; a <= math.Pi; a += 0.3 {
+			px(math.Cos(a)*0.45, -math.Sin(a)*0.45+0.1, c3)
+		}
+		px(-0.45, 0.35, cWhite)
+		px(0.45, 0.35, cWhite)
+	case 11: // concentric rings
+		ring(0.3, c3, 0.6)
+		ring(0.62, c2, 0.4)
+	case 12: // comet tail
+		for k := 0.0; k < 0.8; k += 0.12 {
+			px(-k, k*0.6, mix(c3, c1, k))
+		}
+	case 13: // pulse rings
+		ring(0.2+math.Mod(t, 0.5), c3, 0.5)
+	case 14: // shards
+		line(-0.4, -0.2, -0.1, 0.4, c3)
+		line(0.1, -0.5, 0.4, 0.1, c3)
+	case 15: // drips
+		for _, x := range []float64{-0.35, 0, 0.35} {
+			line(x, -0.2, x, 0.3+0.15*math.Sin(t*4+x*9), c3)
+		}
+	case 16: // diamond
+		line(0, -0.55, 0.4, 0, c3)
+		line(0.4, 0, 0, 0.55, c3)
+		line(0, 0.55, -0.4, 0, c3)
+		line(-0.4, 0, 0, -0.55, c3)
+	case 17: // hammer
+		line(-0.5, -0.35, 0.5, -0.35, c3)
+		line(0, -0.35, 0, 0.55, c2)
+	case 18: // lance
+		line(-0.7, 0.3, 0.7, -0.3, c3)
+	case 19: // cross
+		line(-0.6, 0, 0.6, 0, c3)
+		line(0, -0.6, 0, 0.6, c3)
+	case 20: // echo arcs
+		for k := 1; k <= 3; k++ {
+			for a := -0.8; a <= 0.8; a += 0.3 {
+				px(math.Cos(a)*float64(k)*0.22, math.Sin(a)*float64(k)*0.22, c3)
+			}
+		}
+	case 21: // cracks
+		line(-0.6, -0.2, 0, 0.1, cBlack)
+		line(0, 0.1, 0.5, -0.3, cBlack)
+		line(0, 0.1, 0.2, 0.6, cBlack)
+	case 22: // roots
+		line(0, -0.6, 0, 0.2, c2)
+		line(0, 0.2, -0.4, 0.55, c2)
+		line(0, 0.2, 0.4, 0.55, c2)
+	case 23: // spores
+		for _, p := range [][2]float64{{-0.4, -0.2}, {0.3, -0.4}, {0.1, 0.3}, {-0.25, 0.45}, {0.45, 0.2}} {
+			px(p[0], p[1], c3)
+		}
+	case 24: // bubble shine
+		ring(0.6, c3, 0.5)
+		px(-0.3, -0.35, cWhite)
+		px(-0.4, -0.2, cWhite)
+	case 25: // mouth
+		o := 0.4 + 0.3*math.Abs(math.Sin(t*8))
+		for a := o; a < 6.283-o; a += 0.4 {
+			px(math.Cos(a)*0.55, math.Sin(a)*0.55, cBlack)
+		}
+		px(0.1, -0.35, cBlack)
+	case 26: // twin copies
+		fillCircle(cx-r*0.3, cy, r*0.25, c3)
+		fillCircle(cx+r*0.3, cy, r*0.25, c2)
+	case 27: // mirror stripes
+		line(-0.5, 0.5, 0.5, -0.5, cWhite)
+		line(-0.2, 0.6, 0.6, -0.2, c3)
+	case 28: // lens
+		fillCircle(cx, cy, r*0.35, cBlack)
+		fillCircle(cx, cy, r*0.18, c3)
+	case 29: // gear teeth
+		for k := 0; k < 8; k++ {
+			a := float64(k)*math.Pi/4 + t*6
+			px(math.Cos(a)*0.65, math.Sin(a)*0.65, cWhite)
+		}
+		ring(0.3, c2, 0.6)
+	case 30: // firework rays
+		for k := 0; k < 6; k++ {
+			a := float64(k) * math.Pi / 3
+			px(math.Cos(a)*0.5, math.Sin(a)*0.5, []uint32{cRedL, cYellow, cGreen, cTeal, cPink, cWhite}[k])
+		}
+	case 31: // hail dots
+		for k := 0; k < 4; k++ {
+			px(-0.45+float64(k)*0.3, math.Mod(t*2+float64(k)*0.3, 1)-0.5, c3)
+		}
+	case 32: // crater
+		fillCircle(cx+r*0.15, cy+r*0.15, r*0.35, c2)
+		ring(0.35, c3, 0.7)
+	case 33: // dice dots
+		for _, p := range [][2]float64{{-0.35, -0.35}, {0.35, -0.35}, {0, 0}, {-0.35, 0.35}, {0.35, 0.35}} {
+			px(p[0], p[1], cBlack)
+		}
+	case 34: // clock
+		ring(0.55, c2, 0.5)
+		line(0, 0, 0, -0.45, cBlack)
+		line(0, 0, math.Cos(t)*0.35, math.Sin(t)*0.35, cBlack)
+	case 35: // web
+		for k := 0; k < 4; k++ {
+			a := float64(k) * math.Pi / 4
+			line(-math.Cos(a)*0.6, -math.Sin(a)*0.6, math.Cos(a)*0.6, math.Sin(a)*0.6, c3)
+		}
+	case 36: // anchor
+		line(0, -0.5, 0, 0.45, c3)
+		line(-0.3, -0.3, 0.3, -0.3, c3)
+		for a := 0.3; a <= 2.8; a += 0.4 {
+			px(math.Cos(a)*0.4, math.Sin(a)*0.25+0.2, c3)
+		}
+	case 37: // turret barrel
+		fillCircle(cx, cy, r*0.35, c2)
+		line(0, 0, 0.7, -0.2, cBlack)
+	case 38: // mine X
+		line(-0.45, -0.45, 0.45, 0.45, cBlack)
+		line(-0.45, 0.45, 0.45, -0.45, cBlack)
+		px(0, 0, cRedL)
+	case 39: // planet band
+		for x := -0.8; x <= 0.8; x += 0.12 {
+			px(x, x*0.3, c3)
+		}
+	case 40: // plasma arcs
+		for k := 0; k < 3; k++ {
+			a := t*5 + float64(k)*2.1
+			line(0, 0, math.Cos(a)*0.6, math.Sin(a)*0.6, c3)
+		}
+	case 41: // two halves
+		for y := -r; y <= r; y++ {
+			hw := math.Sqrt(math.Max(0, r*r-y*y)) * 0.8
+			fillRect(int(cx-hw), int(cy+y), int(hw), 1, c2)
+		}
+	case 42: // shot pellets
+		for _, p := range [][2]float64{{-0.3, -0.3}, {0.3, -0.3}, {0, 0.3}} {
+			fillCircle(cx+p[0]*r, cy+p[1]*r, r*0.15, c3)
+		}
+	case 43: // down arrow
+		line(0, -0.55, 0, 0.5, c3)
+		line(-0.35, 0.15, 0, 0.5, c3)
+		line(0.35, 0.15, 0, 0.5, c3)
+	case 44: // coin
+		fillCircle(cx, cy, r*0.45, cYellow)
+		line(0, -0.3, 0, 0.3, 0x8a6a1a)
+	case 45: // bee stripes
+		for _, y := range []float64{-0.3, 0.05, 0.4} {
+			line(-0.55, y, 0.55, y, cBlack)
+		}
+	case 46: // beacon
+		for k := 0; k < 4; k++ {
+			a := float64(k)*math.Pi/2 + t*2
+			line(math.Cos(a)*0.2, math.Sin(a)*0.2, math.Cos(a)*0.65, math.Sin(a)*0.65, cWhite)
+		}
 	}
 }

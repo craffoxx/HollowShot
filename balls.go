@@ -18,6 +18,53 @@ const (
 	B_GHOST
 	B_VOID
 	B_PRISM
+	B_BOOM
+	B_ZICK
+	B_SPIRAL
+	B_HUEPF
+	B_SCHLANGE
+	B_RAKETE
+	B_WUCHT
+	B_TELE
+	B_PENDEL
+	B_TRABANT
+	B_MAGNET
+	B_GUMMI
+	B_KOMET
+	B_SCHOCK
+	B_SPLITTER
+	B_SAEURE
+	B_JUWEL
+	B_HAMMER
+	B_LANZE
+	B_KREUZ
+	B_ECHO
+	B_BEBEN
+	B_WURZEL
+	B_SPORE
+	B_BLASE
+	B_MAMPF
+	B_KLON
+	B_SPIEGEL
+	B_LASER
+	B_SAEGE
+	B_FEUERWERK
+	B_HAGEL
+	B_METEOR
+	B_WUERFEL
+	B_ZEIT
+	B_NETZ
+	B_ANKER
+	B_GESCHUETZ
+	B_MINE
+	B_PLANET
+	B_PLASMA
+	B_ZWILLING
+	B_SCHROT
+	B_SENKBLEI
+	B_SCHATZ
+	B_SCHWARM
+	B_LEIT
 	B_PARIA
 	NB
 )
@@ -43,7 +90,7 @@ var ballDefs = [NB]BallDef{
 	{"Geisterkugel", 0xa8a8c8, 45, 30, "Gleitet durch alles hindurch und zersetzt, was sie streift."},
 	{"Leerenkugel", 0x8a4ab0, 70, 10, "Ein langsames schwarzes Loch, das alles in seiner Nähe verschlingt."},
 	{"Prismakugel", 0xffffff, 60, 38, "Feuert rotierende Laserstrahlen in vier Richtungen."},
-	{"Paria-Kugel", 0x9a1030, 45, 44, "Wird pro Nachteil um 30% stärker. Solange du sie trägst, werden alle neuen Nachteile zu Vorteilen umgekehrt - und zählen trotzdem für ihren Bonus."},
+	B_PARIA: {"Paria-Kugel", 0x9a1030, 45, 44, "Wird pro Nachteil um 30% stärker. Solange du sie trägst, werden alle neuen Nachteile zu Vorteilen umgekehrt - und zählen trotzdem für ihren Bonus."},
 }
 
 type Ball struct {
@@ -67,6 +114,16 @@ type Ball struct {
 	share        float64 // split ball: fraction of the original attributes (1 = whole)
 	child        bool    // created by a split (does not block new shots)
 	splitCD      float64 // split ball: no new split until the piece reaches another pixel
+	// hand-made types (balltypes.go)
+	ck                       int     // child kind (CK_*)
+	cd, cr                   float64 // child damage / radius
+	scale                    float64 // draw scale (0 = normal)
+	col                      uint32  // child colour override
+	ang, sp0, st, timer2, ax float64
+	phase, n, nn, target     int
+	stuck                    bool
+	twin                     *Ball
+	net                      [3][2]float64
 }
 
 func ballColor(t int, tm float64) uint32 {
@@ -104,6 +161,9 @@ func (g *Game) ballDmg(t, l int) float64 {
 		d = 2.2 + 0.7*L
 	default:
 		d = 1 + 0.5*L
+		if nt := newTypeOf[t]; nt != nil {
+			d = nt.dmg0 + nt.dmgL*L
+		}
 	}
 	return d * g.mods.dmg
 }
@@ -122,6 +182,9 @@ func (g *Game) ballLife(t, l int) float64 {
 		v = 24 + 8*L
 	default:
 		v = 13 + 4*L
+		if nt := newTypeOf[t]; nt != nil {
+			v = nt.life0 + nt.lifeL*L
+		}
 	}
 	return v * g.mods.life
 }
@@ -186,7 +249,7 @@ func (g *Game) spawnBall(sl Slot, x, y, ang float64) *Ball {
 	t := v.base
 	l := maxi(sl.lvl, 1)
 	sp := ballDefs[t].speed * g.mods.speed * traitMul(v, T_FLINK, T_TRAEGE, 1.25, 0.7)
-	b := &Ball{t: t, v: v, x: x, y: y, vx: math.Cos(ang) * sp, vy: math.Sin(ang) * sp, lvl: l, maxAge: 14, lastCell: -1}
+	b := &Ball{t: t, v: v, x: x, y: y, vx: math.Cos(ang) * sp, vy: math.Sin(ang) * sp, lvl: l, maxAge: 14, lastCell: -1, target: -1}
 	if t == B_SPLIT {
 		b.share = 1
 	}
@@ -211,6 +274,9 @@ func (g *Game) spawnBall(sl Slot, x, y, ang float64) *Ball {
 	}
 	if v.has(T_FLUECHTIG) {
 		b.maxAge = math.Min(b.maxAge, 8)
+	}
+	if newTypeOf[t] != nil {
+		g.newSpawn(b, ang)
 	}
 	g.balls = append(g.balls, b)
 	return b
@@ -324,6 +390,10 @@ func (g *Game) solid(x, y float64) (bool, int) {
 }
 
 func (g *Game) updateBall(b *Ball, dt float64) {
+	if b.ck != CK_NONE {
+		g.updateChild(b, dt)
+		return
+	}
 	b.age += dt
 	if b.age > b.maxAge || b.life <= 0 {
 		b.dead = true
@@ -345,9 +415,18 @@ func (g *Game) updateBall(b *Ball, dt float64) {
 	if b.v.has(T_PRAEZISE) {
 		g.critAdd = 0.2
 	}
+	if b.t == B_JUWEL {
+		g.valMul *= 3
+	}
 	defer func() { g.valMul, g.critAdd = 1, 0 }()
 	g.traitTick(b, dt)
 	g.ballTick(b, dt)
+	if newTypeOf[b.t] != nil {
+		g.newTick(b, dt)
+		if b.dead {
+			return
+		}
+	}
 	sp := math.Hypot(b.vx, b.vy)
 	b.spin += sp * dt * 0.9
 	steps := int(math.Ceil(sp * dt / 0.45))
@@ -357,6 +436,9 @@ func (g *Game) updateBall(b *Ball, dt float64) {
 	s := dt / float64(steps)
 	w := g.w
 	for k := 0; k < steps && !b.dead; k++ {
+		if g.newMove(b, s) {
+			continue
+		}
 		if b.t == B_GHOST || b.t == B_VOID {
 			nx, ny := b.x+b.vx*s, b.y+b.vy*s
 			ix, iy := int(nx), int(ny)
@@ -463,6 +545,9 @@ func (g *Game) ballHitBoss(b *Ball, part int) {
 	case B_DRILL:
 		d *= 1.5
 	}
+	if newTypeOf[b.t] != nil {
+		d = g.newBossHit(b, d)
+	}
 	g.hitPart(part, d)
 	g.burst(b.x, b.y, 5, cWhite, b.v.look.c1, 16, 0, 0.3, 2)
 }
@@ -470,6 +555,9 @@ func (g *Game) ballHitBoss(b *Ball, part int) {
 func (g *Game) afterBounce(b *Ball, axis int) {
 	b.squash = 0.45
 	b.sqAxis = axis
+	if newTypeOf[b.t] != nil {
+		g.newBounce(b, axis)
+	}
 	if rand.Float64() < 0.5 && len(g.parts) < 1400 {
 		g.burst(b.x, b.y, 2, cWhite, b.v.look.c1, 10, 20, 0.25, 2)
 	}
@@ -495,6 +583,10 @@ func (g *Game) ballHit(b *Ball, ci int) bool {
 	d := g.bd(b)
 	if b.v.has(T_LAEUTERND) && w.mat[ci] == CORRUPT {
 		d *= 4
+	}
+	isNew := newTypeOf[b.t] != nil
+	if isNew {
+		d *= g.newHitMul(b, ci)
 	}
 	g.traitHit(b, ci)
 	L := float64(b.lvl)
@@ -549,6 +641,9 @@ func (g *Game) ballHit(b *Ball, ci int) bool {
 		g.burst(b.x, b.y, 5, 0xffd040, cRedL, 12, -10, 0.45, 3)
 	case B_SPLIT:
 		g.splitHalf(b)
+	}
+	if isNew {
+		return g.newHit(b, ci, d)
 	}
 	return false
 }

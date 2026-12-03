@@ -147,7 +147,7 @@ func (v *BallVar) has(t int) bool {
 	return false
 }
 
-var basePower = [NB]float64{0, 0.3, 0.8, 0.7, 1, 0.8, 0.8, 0.8, 0.8, 1.1, 1.8, 1.6, 2}
+var basePower = [NB]float64{0, 0.3, 0.8, 0.7, 1, 0.8, 0.8, 0.8, 0.8, 1.1, 1.8, 1.6, B_PARIA: 2}
 
 var conflicts = [][2]int{{T_SCHARF, T_STUMPF}, {T_ZAEH, T_BRUECHIG}, {T_FLINK, T_TRAEGE}, {T_BILLIG, T_TEUER},
 	{T_GIERIG, T_WERTLOS}, {T_EWIG, T_FLUECHTIG}, {T_EWIG, T_BRUECHIG}, {T_KOSMISCH, T_GIFTIG},
@@ -269,7 +269,7 @@ type Artifact struct {
 
 // ---------------- strength model & rarity by rank ----------------
 // estimated destruction power of each base ball (basic = 1)
-var baseStrength = [NB]float64{1.0, 1.3, 1.8, 1.6, 2.0, 1.6, 1.7, 1.6, 1.7, 1.9, 2.6, 2.4, 2.2}
+var baseStrength = [NB]float64{1.0, 1.3, 1.8, 1.6, 2.0, 1.6, 1.7, 1.6, 1.7, 1.9, 2.6, 2.4, B_PARIA: 2.2}
 
 func ballPower(v *BallVar) float64 {
 	mul := map[int]float64{T_SCHARF: 1.3, T_STUMPF: 0.65, T_ZAEH: 1.25, T_BRUECHIG: 0.7, T_FLINK: 1.12, T_TRAEGE: 0.85, T_EWIG: 1.6, T_FLUECHTIG: 0.75}

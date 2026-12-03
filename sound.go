@@ -20,6 +20,7 @@ type Meta struct {
 	TutDone bool           `json:"tutorialDone"`
 	Name    string         `json:"name"`
 	Prof    Profile        `json:"profile"`
+	SeenVer string         `json:"seenVersion"`
 	Set     *Settings      `json:"settings"`
 }
 
