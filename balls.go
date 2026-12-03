@@ -125,7 +125,7 @@ type Ball struct {
 	twin                     *Ball
 	net                      [3][2]float64
 	// relic bookkeeping
-	bounces, pierce          int
+	bounces, pierce           int
 	sling, firstHit, returned bool
 }
 

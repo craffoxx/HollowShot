@@ -11,23 +11,23 @@ import (
 // The same avatar is the playable character.
 
 type Profile struct {
-	Country int `json:"country"`
-	Race    int `json:"race"`
-	Skin    int `json:"skin"`
-	Hair    int `json:"hair"`
-	HairCol int `json:"hairCol"`
-	Beard   int `json:"beard"`
-	Hat     int `json:"hat"`
-	HatCol  int `json:"hatCol"`
-	Eyes    int `json:"eyes"`
-	EyeCol  int `json:"eyeCol"`
-	Top     int `json:"top"`
-	TopCol  int `json:"topCol"`
-	Pants   int `json:"pants"`
-	Boots   int `json:"boots"`
-	Pack    int `json:"pack"`
-	Flame   int `json:"flame"`
-	Lamp    int `json:"lamp"`
+	Country int  `json:"country"`
+	Race    int  `json:"race"`
+	Skin    int  `json:"skin"`
+	Hair    int  `json:"hair"`
+	HairCol int  `json:"hairCol"`
+	Beard   int  `json:"beard"`
+	Hat     int  `json:"hat"`
+	HatCol  int  `json:"hatCol"`
+	Eyes    int  `json:"eyes"`
+	EyeCol  int  `json:"eyeCol"`
+	Top     int  `json:"top"`
+	TopCol  int  `json:"topCol"`
+	Pants   int  `json:"pants"`
+	Boots   int  `json:"boots"`
+	Pack    int  `json:"pack"`
+	Flame   int  `json:"flame"`
+	Lamp    int  `json:"lamp"`
 	Set     bool `json:"set"`
 }
 
@@ -72,8 +72,8 @@ var (
 	beardNames = []string{"Keiner", "Stoppeln", "Schnauzer", "Kinnbart", "Vollbart", "Zwergenbart"}
 	hatNames   = []string{"Grubenhelm", "Keine", "Kapuze", "Zauberhut", "Krone", "Wikingerhelm", "Stirnband",
 		"Piratenhut", "Zylinder", "Kochmütze", "Blumenkranz", "Ritterhelm", "Wollmütze"}
-	eyeNames  = []string{"Punkte", "Groß", "Schlitz", "Leuchtend", "Augenklappe", "Brille", "Sonnenbrille", "Müde"}
-	topNames  = []string{"Hemd", "Latzhose", "Rüstung", "Robe", "Weste", "Kapuzenpulli", "Tunika", "Mantel"}
+	eyeNames   = []string{"Punkte", "Groß", "Schlitz", "Leuchtend", "Augenklappe", "Brille", "Sonnenbrille", "Müde"}
+	topNames   = []string{"Hemd", "Latzhose", "Rüstung", "Robe", "Weste", "Kapuzenpulli", "Tunika", "Mantel"}
 	packNames2 = []string{"Standard", "Rakete", "Engel", "Fledermaus", "Propeller", "Fee", "Fass"}
 	flameNames = []string{"Orange", "Blau", "Grün", "Lila", "Pink", "Weiß", "Regenbogen"}
 	lampNames  = []string{"Gelb", "Weiß", "Blau", "Grün", "Rot", "Lila"}
@@ -501,7 +501,7 @@ func packPixels(a avatar, p *Profile, flying bool, t float64) {
 	if p.Flame%len(flameCols) == 6 {
 		fc = [2]uint32{ballColor(B_PRISM, t), ballColor(B_PRISM, t+0.4)}
 	}
-	flap := int(math.Round(math.Sin(t*14))) // wing beat
+	flap := int(math.Round(math.Sin(t * 14))) // wing beat
 	rect := func(x, y, w, h int, c uint32) {
 		for yy := 0; yy < h; yy++ {
 			for xx := 0; xx < w; xx++ {

@@ -10,16 +10,16 @@ import (
 // into the 300 balls of the catalog.
 
 type newBallType struct {
-	id            int
-	name, desc    string
-	col           uint32
-	speed, cost   float64
-	dmg0, dmgL    float64
-	life0, lifeL  float64
-	power, str    float64
-	motif         int
-	suffix        []string
-	dup           []int // traits that would only repeat the base mechanic
+	id           int
+	name, desc   string
+	col          uint32
+	speed, cost  float64
+	dmg0, dmgL   float64
+	life0, lifeL float64
+	power, str   float64
+	motif        int
+	suffix       []string
+	dup          []int // traits that would only repeat the base mechanic
 }
 
 // child ball kinds (spawned pieces that ignore the parent mechanic)
