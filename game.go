@@ -151,6 +151,10 @@ type Game struct {
 	inBallLoop        bool
 	runSaved          *RunSave
 	confirmNew        bool
+	revived           bool
+	forgeCat          int
+	pixCount          int
+	pixCountW         *World
 	noRunSave         bool
 	slingNow          bool
 	pendShots         []pendShot
@@ -287,6 +291,7 @@ func (g *Game) newRun() {
 	g.won = false
 	g.endless = false
 	g.rerolls = 0
+	g.revived = false
 	g.bossSeen = map[int]bool{}
 	g.bossKind = -1
 	g.w = nil
@@ -443,6 +448,7 @@ func (g *Game) levelComplete() {
 	}
 	if g.door.obj == OBJ_BOSS {
 		g.bossKills++
+		g.splitters += 3 * g.meta.Up["bounty"]
 		g.relicBossKill()
 		g.recalc()
 		g.hearts = g.maxHearts
@@ -961,6 +967,14 @@ func (g *Game) hurt(msg string) bool {
 	g.shake = 5
 	playSound(sndHurt)
 	g.burst(g.lx, g.ly, 20, cRedL, cRust, 20, 10, 0.7, 3)
+	if g.hearts <= 0 && g.meta.Up["revive"] > 0 && !g.revived {
+		g.revived = true
+		g.hearts = minI(2, g.maxHearts)
+		g.invuln = 3
+		g.burst(g.lx, g.ly, 30, cWhite, cYellow, 30, -10, 1, 3)
+		g.toast("Zweite Chance! Weiter mit 2 Herzen.", cYellow)
+		return false
+	}
 	if g.hearts <= 0 {
 		g.endRun()
 		return true
@@ -1166,7 +1180,11 @@ func (g *Game) updatePlay(dt float64) {
 	rHeld, rPress := g.mouseR()
 	if in.wheel != 0 {
 		wx, wy := g.screenToWorld(in.mx, in.my)
-		g.zoom = clampf(g.zoom+float64(in.wheel)*2, 4, 14)
+		step := 2.0
+		if g.zoom < 4 || (g.zoom == 4 && in.wheel < 0) {
+			step = 1 // fine steps when zoomed far out
+		}
+		g.zoom = clampf(g.zoom+float64(in.wheel)*step, 2, 14)
 		nx, ny := g.screenToWorld(in.mx, in.my)
 		g.camX += wx - nx
 		g.camY += wy - ny
@@ -1539,4 +1557,22 @@ func deepGrowth(base float64, lvl, knee int, lin float64) float64 {
 	l := float64(lvl - 1)
 	k := float64(knee - 1)
 	return math.Pow(base, math.Min(l, k)) * (1 + lin*math.Max(0, l-k))
+}
+
+// levelPixels: breakable pixels of the current level (counted once per level)
+func (g *Game) levelPixels() int {
+	if g.w == nil {
+		return 0
+	}
+	if g.pixCountW == g.w {
+		return g.pixCount
+	}
+	n := 0
+	for _, m := range g.w.mat {
+		if m != EMPTY && m != BEDROCK {
+			n++
+		}
+	}
+	g.pixCountW, g.pixCount = g.w, n
+	return n
 }

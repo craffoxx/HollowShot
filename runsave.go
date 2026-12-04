@@ -39,6 +39,7 @@ type RunSave struct {
 	BossSeen    []int     `json:"bossSeen"`
 	PendBonus   int       `json:"pendBonus"`
 	ShopDone    bool      `json:"shopDone"`
+	Revived     bool      `json:"revived"`
 }
 
 func runSavePath() string { return filepath.Join(filepath.Dir(savePath()), "run.json") }
@@ -50,7 +51,7 @@ func (g *Game) saveRun() {
 	r := RunSave{Ver: catalogVersion, Floor: g.floor, Endless: g.endless, Won: g.won, Hearts: g.hearts,
 		ExtraHearts: g.extraHearts, Splitters: g.splitters, Sel: g.sel, TotalScore: g.totalScore,
 		Mined: g.mined, Shots: g.shots, Chests: g.chests, BossKills: g.bossKills, RunTime: g.runTime,
-		Rerolls: g.rerolls, PendBonus: g.pendBonus, ShopDone: g.shopDone, Perm: g.perm[:]}
+		Rerolls: g.rerolls, PendBonus: g.pendBonus, ShopDone: g.shopDone, Revived: g.revived, Perm: g.perm[:]}
 	for _, sl := range g.loadout {
 		r.Loadout = append(r.Loadout, runSlot{sl.v.id, sl.lvl})
 	}
@@ -126,7 +127,7 @@ func (g *Game) continueRun(r *RunSave) bool {
 	g.sel = minI(r.Sel, len(g.loadout)-1)
 	g.totalScore, g.mined, g.shots, g.chests = r.TotalScore, r.Mined, r.Shots, r.Chests
 	g.bossKills, g.runTime, g.rerolls = r.BossKills, r.RunTime, r.Rerolls
-	g.pendBonus, g.shopDone = r.PendBonus, r.ShopDone
+	g.pendBonus, g.shopDone, g.revived = r.PendBonus, r.ShopDone, r.Revived
 	g.bossSeen = map[int]bool{}
 	for _, k := range r.BossSeen {
 		g.bossSeen[k] = true

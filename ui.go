@@ -696,7 +696,12 @@ func (g *Game) renderHUD() {
 	vx1, vy1 := g.screenToWorld(fbW, fbH)
 	rx2, ry2 := mx+int(vx0*float64(mw)/float64(w.W)), my+int(vy0*float64(mh)/float64(w.H))
 	rwid, rh := int((vx1-vx0)*float64(mw)/float64(w.W)), int((vy1-vy0)*float64(mh)/float64(w.H))
-	rectLine(rx2, ry2, rwid, rh, cWhite)
+	// keep the view frame inside the minimap when zoomed far out
+	ex, ey := minI(rx2+rwid, mx+mw-1), minI(ry2+rh, my+mh-1)
+	rx2, ry2 = maxi(rx2, mx), maxi(ry2, my)
+	if ex > rx2 && ey > ry2 {
+		rectLine(rx2, ry2, ex-rx2, ey-ry2, cWhite)
+	}
 	if tx, ty, ok := g.target(); ok {
 		gx, gy := mx+int(tx)*mw/w.W, my+int(ty)*mh/w.H
 		fillRect(gx-2, gy-2, 5, 5, cBlack)
@@ -807,7 +812,7 @@ func (g *Game) renderHUD() {
 			if g.depthV >= 1000 {
 				pv = fmtNum(g.depthV)
 			}
-			t3 = strings.ReplaceAll(fmt.Sprintf("Feld %dx%d  ·  %.1fx so groß wie Stufe 1", g.w.W, g.w.H, levelAreaX(g.floor)), ".", ",") + "  ·  Pixelwert x" + pv
+			t3 = fmt.Sprintf("Feld %dx%d  ·  %s Pixel  ·  Pixelwert x", g.w.W, g.w.H, fmtNum(float64(g.levelPixels()))) + pv
 		}
 		bw := maxi(maxi(textW(t1, 3), textW(t2, 1)), textW(t3, 1)) + 40
 		bby := fbH/2 - 60
@@ -1318,44 +1323,62 @@ type metaUp struct {
 	id, name, desc string
 	max, base      int
 	growth         float64
+	cat            int
 }
+
+// Seelenschmiede categories (tabs)
+var metaCats = []string{"Angriff", "Elemente & Bosse", "Kombo & Punkte", "Überleben", "Ausrüstung & Handel"}
 
 // Seelenschmiede: permanent upgrades. Costs grow exponentially per level -
-// maxing everything takes a very long time (about 36,000 souls).
+// maxing everything takes several hundred runs (see cost).
 var metaUps = []metaUp{
-	{"power", "Wucht", "+5% Schaden für alle Kugeln", 20, 15, 1.18},
-	{"start", "Punkte-Talent", "+6% Punkte aus allem, was zerbricht", 20, 15, 1.18},
-	{"eff", "Kettenkünstler", "+0,15 maximaler Multiplikator", 15, 25, 1.2},
-	{"gain", "Anheizer", "+4% schnellerer Kombo-Aufbau", 15, 20, 1.2},
-	{"startm", "Frühstart", "+0,05 Start-Multiplikator jeder Ebene", 10, 35, 1.25},
-	{"combo", "Langer Atem", "Die Kombo verfällt langsamer", 10, 25, 1.22},
-	{"life", "Ausdauer", "+4% Haltbarkeit aller Kugeln", 15, 20, 1.2},
-	{"speed", "Schwung", "+3% Kugeltempo", 10, 20, 1.22},
-	{"rate", "Schnellfeuer", "+4% Feuerrate", 10, 25, 1.22},
-	{"multi", "Doppelschuss", "+2% Chance auf eine Extrakugel", 10, 35, 1.25},
-	{"crit", "Scharfblick", "+2% kritische Treffer", 10, 30, 1.25},
-	{"boss", "Bossjäger", "+5% Schaden gegen Bosse", 15, 25, 1.2},
-	{"status", "Alchemie", "+6% Gift-, Feuer- und Froststärke", 10, 25, 1.22},
-	{"expl", "Sprengmeister", "+0,2 Explosionsradius", 8, 30, 1.25},
-	{"chain", "Blitzableiter", "+3% Chance auf Kettenblitze", 8, 35, 1.25},
-	{"ore", "Erzkunde", "+6% Wert von Erz und Kristall", 10, 20, 1.2},
-	{"torch", "Fackel", "+1 Sichtradius beim Graben", 6, 20, 1.35},
-	{"purge", "Reinheit", "Fäulnis wächst 4% langsamer", 10, 25, 1.25},
-	{"bosstime", "Zeitgewinn", "+4 Sekunden im Bosskampf", 8, 40, 1.3},
-	{"invuln", "Schutzschimmer", "+0,2 s Unverwundbarkeit nach Treffern", 5, 60, 1.35},
-	{"heart", "Zähigkeit", "+1 Kernherz", 3, 250, 2.6},
-	{"balls", "Kugelvorrat", "+1 Kugel gleichzeitig im Feld", 5, 100, 1.7},
-	{"arsenal", "Arsenal", "Starte mit einer zusätzlichen Kugel", 2, 200, 3},
-	{"relic", "Startrelikt", "Starte mit einem Artefakt (seltener je Stufe)", 3, 350, 2.5},
-	{"luck", "Glück", "Bessere Seltenheit bei Funden und Händlern", 3, 150, 2.2},
-	{"split", "Splitterfund", "+1 Splitter pro abgeschlossener Ebene", 10, 20, 1.22},
-	{"gold", "Startkapital", "+5 Splitter zu Beginn eines Runs", 10, 15, 1.25},
-	{"shop", "Feilscher", "Händlerpreise -3%", 10, 30, 1.25},
-	{"souls", "Seelensammler", "+3% Seelen am Ende eines Runs", 10, 60, 1.3},
+	// Angriff
+	{"power", "Wucht", "+5% Schaden für alle Kugeln", 20, 15, 1.18, 0},
+	{"rate", "Schnellfeuer", "+4% Feuerrate", 10, 25, 1.22, 0},
+	{"crit", "Scharfblick", "+2% Chance auf kritische Treffer (dreifacher Schaden)", 10, 30, 1.25, 0},
+	{"multi", "Doppelschuss", "+2% Chance auf eine Extrakugel pro Schuss", 10, 35, 1.25, 0},
+	{"speed", "Schwung", "+3% Kugeltempo", 10, 20, 1.22, 0},
+	{"life", "Ausdauer", "+4% Haltbarkeit aller Kugeln", 15, 20, 1.2, 0},
+	{"sling", "Schleuderkunst", "+6% Schaden für Schleuderschüsse (Rechtsklick)", 10, 20, 1.22, 0},
+	{"brood", "Brutpflege", "+8% Schaden für Begleiter wie Splitter, Bienen und Klone", 10, 25, 1.22, 0},
+	// Elemente & Bosse
+	{"status", "Alchemie", "+6% Gift-, Feuer- und Froststärke", 10, 25, 1.22, 1},
+	{"expl", "Sprengkunde", "+0,2 Explosionsradius", 8, 30, 1.25, 1},
+	{"chain", "Blitzableiter", "+3% Chance auf Kettenblitze", 8, 35, 1.25, 1},
+	{"boss", "Bossjäger", "+5% Schaden gegen Bosse", 15, 25, 1.2, 1},
+	{"bosstime", "Zeitgewinn", "+4 Sekunden im Bosskampf, bevor die Raserei beginnt", 8, 40, 1.3, 1},
+	{"bounty", "Kopfgeld", "+3 Splitter für jeden besiegten Boss", 10, 30, 1.22, 1},
+	// Kombo & Punkte
+	{"start", "Punkte-Talent", "+6% Punkte aus allem, was zerbricht", 20, 15, 1.18, 2},
+	{"eff", "Kettenkünstler", "+0,15 maximaler Multiplikator", 15, 25, 1.2, 2},
+	{"gain", "Anheizer", "+4% schnellerer Kombo-Aufbau", 15, 20, 1.2, 2},
+	{"startm", "Frühstart", "+0,05 Start-Multiplikator jeder Ebene", 10, 35, 1.25, 2},
+	{"combo", "Langer Atem", "Die Kombo verfällt langsamer", 10, 25, 1.22, 2},
+	{"ore", "Erzkunde", "+6% Wert von Erz und Kristall", 10, 20, 1.2, 2},
+	// Überleben
+	{"heart", "Zähigkeit", "+1 Kernherz", 3, 250, 2.6, 3},
+	{"invuln", "Schutzschimmer", "+0,2 s Unverwundbarkeit nach Treffern", 5, 60, 1.35, 3},
+	{"revive", "Zweite Chance", "Einmal pro Run nach dem letzten Herz mit 2 Herzen weiter", 1, 900, 1, 3},
+	{"dash", "Sprinter", "Dein Dash lädt 6% schneller", 8, 25, 1.25, 3},
+	{"move", "Leichtfuß", "+3% Lauf- und Fluggeschwindigkeit", 8, 20, 1.25, 3},
+	{"purge", "Reinheit", "Die Fäulnis wächst 4% langsamer", 10, 25, 1.25, 3},
+	{"torch", "Fackel", "+1 Sichtradius beim Graben", 6, 20, 1.35, 3},
+	// Ausrüstung & Handel
+	{"balls", "Kugelvorrat", "+1 Kugel gleichzeitig im Feld", 5, 100, 1.7, 4},
+	{"arsenal", "Arsenal", "Starte jeden Run mit einer zusätzlichen Kugel", 2, 200, 3, 4},
+	{"relic", "Startrelikt", "Starte mit einem Artefakt (seltener je Stufe)", 3, 350, 2.5, 4},
+	{"luck", "Glück", "Bessere Seltenheit bei Funden und Händlern", 3, 150, 2.2, 4},
+	{"split", "Splitterfund", "+1 Splitter pro abgeschlossener Ebene", 10, 20, 1.22, 4},
+	{"gold", "Startkapital", "+5 Splitter zu Beginn eines Runs", 10, 15, 1.25, 4},
+	{"shop", "Handelsgeschick", "Händlerpreise -3%", 10, 30, 1.25, 4},
+	{"reroll", "Würfelglück", "Neu-Würfeln beim Händler kostet 1 Splitter weniger", 4, 40, 1.4, 4},
+	{"souls", "Seelensammler", "+3% Seelen am Ende eines Runs", 10, 60, 1.3, 4},
 }
 
+// cost: base x2.5 and +0.12 growth on top of the table values, so maxing
+// everything takes several hundred runs (about 190,000 souls)
 func (u metaUp) cost(l int) int {
-	return int(math.Round(float64(u.base) * math.Pow(u.growth, float64(l))))
+	return int(math.Round(float64(u.base) * 2.5 * math.Pow(u.growth+0.12, float64(l))))
 }
 
 func (g *Game) renderShop() {
@@ -1369,45 +1392,78 @@ func (g *Game) renderShop() {
 	drawSprite(fbW/2-textW(s, 1)/2-12, 32, sprSkull, 1, 0)
 	drawTextC(fbW/2, 32, s, cWhite, 1)
 	drawTextC(fbW/2, 42, fmt.Sprintf("Fortschritt %d/%d  ·  %d%%", done, all, done*100/maxi(all, 1)), cGrey2, 1)
-	cols := 5
-	gap := 6
+	// category tabs
+	tw := (fbW - 20 - 4*4) / len(metaCats)
+	for c, name := range metaCats {
+		x := 10 + c*(tw+4)
+		cd, ca := 0, 0
+		for _, u := range metaUps {
+			if u.cat == c {
+				cd += minI(g.meta.Up[u.id], u.max)
+				ca += u.max
+			}
+		}
+		hov := inRect(in.mx, in.my, x, 54, tw, 22)
+		acc := uint32(cGrey1)
+		if c == g.forgeCat {
+			acc = cYellow
+		} else if hov {
+			acc = cWhite
+		}
+		box(x, 54, tw, 22, acc)
+		tc := uint32(cGrey3)
+		if c == g.forgeCat {
+			tc = cYellow
+		}
+		drawTextC(x+tw/2, 58, name, tc, 1)
+		segBar(x+6, 69, tw-12, 2, float64(cd)/float64(maxi(ca, 1)), cGreen, 0)
+		if hov && in.lPress && c != g.forgeCat {
+			g.forgeCat = c
+			playSound(sndSelect)
+		}
+	}
+	if in.press[0x09] {
+		g.forgeCat = (g.forgeCat + 1) % len(metaCats)
+	}
+	// upgrade cards of the chosen category
+	cols, gap := 3, 6
 	cw := (fbW - 20 - (cols-1)*gap) / cols
-	ch := 34
-	x0 := 10
-	y0 := 54
-	var tip *metaUp
-	tipL := 0
-	for k := range metaUps {
-		u := &metaUps[k]
-		x := x0 + (k%cols)*(cw+gap)
-		y := y0 + (k/cols)*(ch+4)
+	ch := 56
+	k := 0
+	for i := range metaUps {
+		u := &metaUps[i]
+		if u.cat != g.forgeCat {
+			continue
+		}
+		x := 10 + (k%cols)*(cw+gap)
+		y := 82 + (k/cols)*(ch+5)
+		k++
 		l := g.meta.Up[u.id]
 		hov := inRect(in.mx, in.my, x, y, cw, ch)
 		acc := uint32(0)
-		if hov {
-			acc = cYellow
-			tip, tipL = u, l
-		}
 		if l >= u.max {
 			acc = cGreen
-			if hov {
-				acc = cYellow
-			}
+		}
+		if hov {
+			acc = cYellow
 		}
 		box(x, y, cw, ch, acc)
-		drawText(x+5, y+5, clip(u.name, cw-10), cWhite, 1)
-		// level bar
-		bw := cw - 10
-		segBar(x+5, y+15, bw, 2, float64(minI(l, u.max))/float64(u.max), cYellow, 0)
+		drawText(x+6, y+5, clip(u.name, cw-12), cWhite, 1)
+		for j, ln := range wrap(u.desc, cw-12, 1) {
+			if j < 2 {
+				drawText(x+6, y+16+j*9, ln, cGrey3, 1)
+			}
+		}
+		segBar(x+6, y+37, cw-12, 2, float64(minI(l, u.max))/float64(u.max), cYellow, 0)
 		if l < u.max {
 			c := u.cost(l)
 			cc := uint32(cYellow)
 			if c > g.meta.Souls {
 				cc = cRedL
 			}
-			drawText(x+5, y+22, fmt.Sprintf("%d/%d", l, u.max), cGrey3, 1)
-			cs := fmt.Sprintf("%d", c)
-			drawText(x+cw-6-textW(cs, 1), y+22, cs, cc, 1)
+			drawText(x+6, y+44, fmt.Sprintf("Stufe %d/%d", l, u.max), cGrey3, 1)
+			cs := fmt.Sprintf("%d Seelen", c)
+			drawText(x+cw-7-textW(cs, 1), y+44, cs, cc, 1)
 			if hov && in.lPress {
 				if c <= g.meta.Souls {
 					g.meta.Souls -= c
@@ -1419,20 +1475,10 @@ func (g *Game) renderShop() {
 				}
 			}
 		} else {
-			drawText(x+5, y+22, "MAXIMAL", cGreen, 1)
+			drawText(x+6, y+44, "MAXIMAL", cGreen, 1)
 		}
 	}
-	// detail line for the hovered upgrade
-	dy := fbH - 48
-	if tip != nil {
-		t := tip.name + ": " + tip.desc
-		if tipL < tip.max {
-			t += fmt.Sprintf("  (nächste Stufe %d Seelen)", tip.cost(tipL))
-		}
-		drawTextC(fbW/2, dy, t, cWhite, 1)
-	} else {
-		drawTextC(fbW/2, dy, "Fahre über ein Upgrade für Details · Klick = kaufen", cGrey2, 1)
-	}
+	drawTextC(fbW/2, fbH-46, "Klick auf ein Upgrade = kaufen  ·  Tab = nächste Kategorie", cGrey2, 1)
 	if btn(button{fbW/2 - 60, fbH - 30, 120, 16, "ZURÜCK"}, true) || in.press[0x1B] {
 		g.st = ST_TITLE
 	}

@@ -211,7 +211,7 @@ var tutorialPages = []struct {
 		"Dort geht es ohne Ende weiter: Felder, Ziele und Bosse",
 		"werden immer stärker. Wie weit trägt dein Build?",
 		"Seelen gibt es vor allem für Tiefe und besiegte Bosse.",
-		"Gib sie in der Seelenschmiede aus (29 dauerhafte Verbesserungen).",
+		"Gib sie in der Seelenschmiede aus (36 dauerhafte Verbesserungen in 5 Kategorien).",
 	}},
 }
 

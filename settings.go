@@ -278,9 +278,9 @@ func (g *Game) renderSettings() {
 		changed = g.chooser(cx, row("Partikel"), 180, &s.Particles, []string{"Wenig", "Normal", "Viel"}) || changed
 		changed = g.toggle(cx, row("CRT-Scanlines im Spiel"), &s.Scanlines) || changed
 		zy := row("Standard-Zoom")
-		zi := clampi((s.Zoom-4)/2, 0, 5)
-		if g.chooser(cx, zy, 180, &zi, []string{"Sehr weit", "Weit", "Normal", "Nah", "Näher", "Sehr nah"}) {
-			s.Zoom = 4 + zi*2
+		zi := clampi((s.Zoom-2)/2, 0, 6)
+		if g.chooser(cx, zy, 180, &zi, []string{"Extrem weit", "Sehr weit", "Weit", "Normal", "Nah", "Näher", "Sehr nah"}) {
+			s.Zoom = 2 + zi*2
 			g.zoom = float64(s.Zoom)
 			changed = true
 		}

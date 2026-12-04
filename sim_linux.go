@@ -228,6 +228,9 @@ func main() {
 		in.keys[0x44] = false
 		g.render()
 		shot("/tmp/p_game.png")
+		g.zoom = 2
+		g.render()
+		shot("/tmp/p_zoom2.png")
 		return
 	}
 	if os.Getenv("FORGETEST") != "" {
@@ -236,9 +239,13 @@ func main() {
 		g.meta.Souls = 340
 		g.meta.Up = map[string]int{"power": 3, "start": 20, "heart": 1, "eff": 7}
 		g.st = ST_SHOP
-		in.mx, in.my = 100, 70
+		in.mx, in.my = 100, 100
 		g.render()
 		shot("/tmp/f_forge.png")
+		g.forgeCat = 3
+		g.meta.Up["revive"] = 1
+		g.render()
+		shot("/tmp/f_forge2.png")
 		return
 	}
 	if os.Getenv("MERCHTEST") != "" {
@@ -346,6 +353,10 @@ func main() {
 			}
 		}
 		fmt.Println("mixer ok, voices", len(voices), "near-clip samples", clip)
+		return
+	}
+	if os.Getenv("CAMPAIGN") != "" {
+		campaignMain()
 		return
 	}
 	if os.Getenv("RUNSAVETEST") != "" {

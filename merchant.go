@@ -85,7 +85,7 @@ func (g *Game) rerollCost() int {
 	if g.rs.freeRoll {
 		return 0
 	}
-	return 5 + 5*g.rerolls
+	return maxi(0, 5+5*g.rerolls-g.meta.Up["reroll"])
 }
 
 func (g *Game) reroll() {

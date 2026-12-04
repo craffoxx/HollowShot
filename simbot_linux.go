@@ -285,9 +285,12 @@ type runResult struct {
 }
 
 // simRun plays one run up to maxLv; returns how far it got
+var lastSimGame *Game
+
 func simRun(seed int64, maxLv int) runResult {
 	rand.Seed(seed)
 	g := newGame()
+	lastSimGame = g
 	g.set.Keys = defaultKeys
 	g.meta.TutDone = true
 	g.newRun()
@@ -436,4 +439,64 @@ func bossBot() {
 		fmt.Printf("%-24s %-9s %-8s t=%3.0fs Boss-HP übrig %3.0f%%  Treffer: %v\n", bossDefs[k].name, archInfo[bossDefs[k].arch].name, res, t, left, dmgTaken)
 	}
 	fmt.Printf("Siege: %d / %d\n", wins, len(normalBosses))
+}
+
+// campaign: many runs in a row with one save file; souls are spent in the
+// Seelenschmiede between runs like a player would
+func campaignMain() {
+	resizeFB(640, 380)
+	n := 500
+	fmt.Sscan(os.Getenv("CAMPAIGN"), &n)
+	os.Remove(savePath())
+	os.Remove(runSavePath())
+	weight := map[string]float64{"heart": 6, "balls": 3, "power": 2.2, "life": 1.6, "boss": 1.6, "invuln": 1.6,
+		"relic": 2, "arsenal": 2, "rate": 1.3, "luck": 1.4, "bosstime": 1.3, "souls": 1.2, "revive": 4, "dash": 1.2, "move": 1.2}
+	reached := 0
+	for k := 0; k < n; k++ {
+		r := simRun(int64(9000+k), 20)
+		g := lastSimGame
+		if g.st != ST_OVER && g.st != ST_WIN {
+			if r.reached {
+				g.won = true
+			}
+			g.endRun()
+		}
+		if r.reached {
+			reached++
+		}
+		souls := g.lastSouls
+		// spend souls: best value per cost first
+		bought := 0
+		for {
+			best, bv := -1, 0.0
+			for i, u := range metaUps {
+				l := g.meta.Up[u.id]
+				if l >= u.max || u.cost(l) > g.meta.Souls {
+					continue
+				}
+				w := weight[u.id]
+				if w == 0 {
+					w = 1
+				}
+				if v := w / float64(u.cost(l)); v > bv {
+					best, bv = i, v
+				}
+			}
+			if best < 0 {
+				break
+			}
+			u := metaUps[best]
+			g.meta.Souls -= u.cost(g.meta.Up[u.id])
+			g.meta.Up[u.id]++
+			bought++
+		}
+		g.saveMeta()
+		lv := 0
+		for _, u := range metaUps {
+			lv += minI(g.meta.Up[u.id], u.max)
+		}
+		fmt.Printf("CRUN %d floor=%d reached=%v score=%.0f souls=+%d upgrades=%d (+%d) cause=%q\n",
+			k+1, r.floor, r.reached, r.score, souls, lv, bought, r.cause)
+	}
+	fmt.Printf("CAMPAIGN %d runs, reached 20: %d\n", n, reached)
 }

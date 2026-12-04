@@ -244,6 +244,9 @@ func (g *Game) bd(b *Ball) float64 {
 	if g.bon(BON_RAUSCH) {
 		d *= 2
 	}
+	if b.sling {
+		d *= 1 + 0.06*float64(g.meta.Up["sling"])
+	}
 	return d * g.relicDmgMul(b)
 }
 

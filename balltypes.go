@@ -165,6 +165,7 @@ func (g *Game) spawnChild(b *Ball, kind int, x, y, vx, vy, dmg, life, maxAge flo
 	if len(g.balls)+len(g.spawnQ) >= 300 {
 		return nil
 	}
+	dmg *= 1 + 0.08*float64(g.meta.Up["brood"])
 	c := &Ball{t: b.t, v: b.v, x: x, y: y, vx: vx, vy: vy, lvl: b.lvl, life: life, maxAge: maxAge,
 		lastCell: -1, child: true, ck: kind, cd: dmg, scale: 0.45}
 	g.spawnQ = append(g.spawnQ, c)

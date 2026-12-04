@@ -8,6 +8,14 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.6.0-beta", []string{
+		"Seelenschmiede überarbeitet: 5 Kategorien als Reiter, 36 Verbesserungen.",
+		"  Neu: Schleuderkunst, Brutpflege, Kopfgeld, Zweite Chance, Sprinter,",
+		"  Leichtfuß und Würfelglück. Upgrades kosten deutlich mehr Seelen -",
+		"  alles zu maximieren dauert jetzt mehrere hundert Runs.",
+		"Weiter herauszoomen möglich (Mausrad und Einstellungen).",
+		"Der Levelstart zeigt jetzt die Anzahl der Pixel im Feld an.",
+	}},
 	{"1.5.0-beta", []string{
 		"60 handgemachte Artefakte mit eigener Spezialfähigkeit (gelb),",
 		"  z. B. Phönixfeder, Echostein, Totenglocke, Kristallherz, Sturmglas,",
