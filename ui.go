@@ -1253,9 +1253,9 @@ func (g *Game) renderTitle() {
 		sc = 5
 	}
 	ty := fbH/2 - 9*sc - 30
-	drawBlockText(fbW/2, ty, "PIXEL", sc, 0x24383c)
-	drawBlockText(fbW/2, ty+9*sc, "GRUFT", sc, 0x24383c)
-	tw := textW("GRUFT", sc)
+	drawBlockText(fbW/2, ty, "HOLLOW", sc, 0x24383c)
+	drawBlockText(fbW/2, ty+9*sc, "SHOT", sc, 0x24383c)
+	tw := textW("SHOT", sc)
 	if int(g.ttime*2)%2 == 0 {
 		drawSprite(fbW/2+tw/2-2, ty+9*sc+sc, sprStar, 2, 0)
 	}

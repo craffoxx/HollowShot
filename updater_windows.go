@@ -24,7 +24,7 @@ func updApply() {
 		"cd /d \"" + dir + "\"\r\n" +
 		":wait\r\n" +
 		"timeout /t 1 /nobreak >nul\r\n" +
-		"move /y \"Pixelgruft_update.exe\" \"" + filepath.Base(exe) + "\" >nul 2>&1 || goto wait\r\n" +
+		"move /y \"Hollowshot_update.exe\" \"" + filepath.Base(exe) + "\" >nul 2>&1 || goto wait\r\n" +
 		"start \"\" \"" + filepath.Base(exe) + "\"\r\n" +
 		"del \"%~f0\"\r\n"
 	if os.WriteFile(bat, []byte(script), 0644) != nil {

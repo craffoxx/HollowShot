@@ -305,10 +305,15 @@ func main() {
 	loadCustomMusic()
 	initAudio()
 	hInst, _, _ := pGetModuleHandleW.Call(0)
-	cls, _ := syscall.UTF16PtrFromString("PixelgruftWnd")
-	title, _ := syscall.UTF16PtrFromString("Pixelgruft")
+	cls, _ := syscall.UTF16PtrFromString("HollowshotWnd")
+	title, _ := syscall.UTF16PtrFromString("Hollowshot")
 	cur, _, _ := pLoadCursorW.Call(0, 32515) // IDC_CROSS
-	ico, _, _ := pLoadIconW.Call(0, 32512)
+	// program icon (resource id 1, embedded via rsrc_windows_amd64.syso)
+	hinst, _, _ := pGetModuleHandleW.Call(0)
+	ico, _, _ := pLoadIconW.Call(hinst, 1)
+	if ico == 0 {
+		ico, _, _ = pLoadIconW.Call(0, 32512)
+	}
 	wc := wndClassEx{style: 0x0003, lpfnWndProc: syscall.NewCallback(wndProc), hInstance: hInst,
 		hCursor: cur, hIcon: ico, hIconSm: ico, lpszClassName: cls}
 	wc.cbSize = uint32(unsafe.Sizeof(wc))

@@ -30,10 +30,29 @@ func savePath() string {
 	if err != nil {
 		d = "."
 	}
-	return filepath.Join(d, "Pixelgruft", "save.json")
+	return filepath.Join(d, "Hollowshot", "save.json")
+}
+
+// migrateSave moves the save files from the old "Pixelgruft" folder once
+func migrateSave() {
+	if _, err := os.Stat(savePath()); err == nil {
+		return
+	}
+	d, err := os.UserConfigDir()
+	if err != nil {
+		return
+	}
+	old := filepath.Join(d, "Pixelgruft")
+	os.MkdirAll(filepath.Dir(savePath()), 0755)
+	for _, f := range []string{"save.json", "run.json"} {
+		if b, err := os.ReadFile(filepath.Join(old, f)); err == nil {
+			os.WriteFile(filepath.Join(filepath.Dir(savePath()), f), b, 0644)
+		}
+	}
 }
 
 func (g *Game) loadMeta() {
+	migrateSave()
 	g.meta = Meta{Up: map[string]int{}}
 	b, err := os.ReadFile(savePath())
 	if err == nil {

@@ -14,7 +14,7 @@ import (
 // newest release; if its tag is newer than gameVersion the title screen
 // offers the update, downloads the new exe next to the old one and swaps it.
 const (
-	gameVersion = "1.6.0-beta"
+	gameVersion = "1.7.0-beta"
 	updRepo     = "craffoxx/Pixelgruft" // "owner/repo" - empty = updates disabled
 )
 
@@ -74,7 +74,7 @@ func updFromRelease() bool {
 	return true
 }
 
-// updFromBranch: version.txt + Pixelgruft.exe on the main branch
+// updFromBranch: version.txt + Hollowshot.exe on the main branch
 func updFromBranch() {
 	raw := "https://raw.githubusercontent.com/" + updRepo + "/main/"
 	resp, err := httpc.Get(raw + "version.txt")
@@ -88,7 +88,7 @@ func updFromBranch() {
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64))
 	ver := strings.TrimSpace(string(b))
 	if ver != "" && versionNewer(ver, gameVersion) {
-		updFound(ver, raw+"Pixelgruft.exe")
+		updFound(ver, raw+"Hollowshot.exe")
 	}
 }
 
@@ -163,7 +163,7 @@ func updDownload() {
 			return
 		}
 		defer resp.Body.Close()
-		tmp := filepath.Join(filepath.Dir(exe), "Pixelgruft_update.exe")
+		tmp := filepath.Join(filepath.Dir(exe), "Hollowshot_update.exe")
 		f, err := os.Create(tmp)
 		if err != nil {
 			fail("Kein Schreibzugriff im Spielordner")

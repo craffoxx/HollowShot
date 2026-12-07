@@ -1,0 +1,21 @@
+1 ICON "hollowshot.ico"
+1 VERSIONINFO
+FILEVERSION 1,7,0,0
+PRODUCTVERSION 1,7,0,0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040704B0"
+    BEGIN
+      VALUE "FileDescription", "Hollowshot"
+      VALUE "ProductName", "Hollowshot"
+      VALUE "FileVersion", "1.7.0 Beta"
+      VALUE "ProductVersion", "1.7.0 Beta"
+      VALUE "OriginalFilename", "Hollowshot.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0407, 0x04B0
+  END
+END

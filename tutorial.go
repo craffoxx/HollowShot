@@ -15,7 +15,7 @@ type tutStep struct {
 }
 
 var tutSteps = []tutStep{
-	{"Willkommen in der Pixelgruft!", []string{
+	{"Willkommen bei Hollowshot!", []string{
 		"Der kleine Gräber bist du. Deine Kugeln zerstören Pixel,",
 		"jeder zerstörte Pixel bringt Punkte. Los geht's!"}},
 	{"Bewegen", []string{

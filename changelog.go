@@ -8,6 +8,12 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.7.0-beta", []string{
+		"Pixelgruft heißt jetzt HOLLOWSHOT!",
+		"Neues Programm-Icon: eine Höhle mit abprallender Kugel.",
+		"Dein Spielstand wurde automatisch übernommen.",
+		"Tipp: Du kannst die Datei Pixelgruft.exe in Hollowshot.exe umbenennen.",
+	}},
 	{"1.6.0-beta", []string{
 		"Seelenschmiede überarbeitet: 5 Kategorien als Reiter, 36 Verbesserungen.",
 		"  Neu: Schleuderkunst, Brutpflege, Kopfgeld, Zweite Chance, Sprinter,",
