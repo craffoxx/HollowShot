@@ -15,7 +15,7 @@ import (
 // newest release; if its tag is newer than gameVersion the title screen
 // offers the update, downloads the new exe next to the old one and swaps it.
 const (
-	gameVersion = "1.18.0-beta"
+	gameVersion = "1.18.1-beta"
 	updRepo     = "craffoxx/HollowShot" // "owner/repo" - empty = updates disabled
 )
 
@@ -28,17 +28,42 @@ var upd struct {
 	got      int64
 	total    int64
 	tmp      string
+	check    string // result of the last check, shown in the patch notes box
+	checkAt  time.Time
+	checking bool
 }
 
 func updCheck() {
-	if updRepo == "" {
+	upd.mu.Lock()
+	if updRepo == "" || upd.checking || upd.state != 0 {
+		upd.mu.Unlock()
 		return
 	}
+	upd.checking, upd.checkAt, upd.check = true, time.Now(), "Suche nach Updates..."
+	upd.mu.Unlock()
 	go func() {
+		msg := ""
 		if !updFromRelease() {
-			updFromBranch()
+			msg = updFromBranch()
 		}
+		upd.mu.Lock()
+		upd.checking = false
+		if msg == "" && upd.state == 0 {
+			msg = "Aktuell - kein Update"
+		}
+		upd.check = msg
+		upd.mu.Unlock()
 	}()
+}
+
+// updRecheck: while the title screen is open, look again every 5 minutes
+func updRecheck() {
+	upd.mu.Lock()
+	due := time.Since(upd.checkAt) > 5*time.Minute
+	upd.mu.Unlock()
+	if due {
+		updCheck()
+	}
 }
 
 func updFound(ver, url string) {
@@ -71,29 +96,30 @@ func updFromRelease() bool {
 		for _, a := range rel.Assets {
 			if strings.HasSuffix(strings.ToLower(a.Name), ".exe") {
 				updFound(rel.Tag, a.URL)
-				break
+				return true
 			}
 		}
 	}
-	return true
+	return false // no newer release: the main branch decides
 }
 
 // updFromBranch: version.txt + Hollowshot.exe on the main branch
-func updFromBranch() {
+func updFromBranch() string {
 	raw := "https://raw.githubusercontent.com/" + updRepo + "/main/"
 	resp, err := httpc.Get(raw + "version.txt")
 	if err != nil {
-		return
+		return "Update-Prüfung: keine Verbindung"
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return
+		return fmt.Sprintf("Update-Prüfung: Fehler %d", resp.StatusCode)
 	}
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64))
 	ver := strings.TrimSpace(string(b))
 	if ver != "" && versionNewer(ver, gameVersion) {
 		updFound(ver, raw+"Hollowshot.exe")
 	}
+	return ""
 }
 
 // versionNewer compares dotted versions like "v1.10.0" > "1.9.3"
@@ -330,6 +356,17 @@ func (g *Game) renderUpdate() {
 		upd.mu.Lock()
 		upd.state = 1
 		upd.mu.Unlock()
+	}
+	updRecheck()
+	upd.mu.Lock()
+	cm := upd.check
+	upd.mu.Unlock()
+	if cm != "" && st != 5 {
+		cc := uint32(0x80a080)
+		if strings.HasPrefix(cm, "Update-Prüfung") {
+			cc = cRedL
+		}
+		drawText(x+w-textW(cm, 1), y-11, cm, cc, 1)
 	}
 	hov := inRect(in.mx, in.my, x, y, w, h)
 	col := uint32(0xc8a040)

@@ -8,6 +8,12 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.18.1-beta", []string{
+		"Updater: zeigt über den Patchnotes an, ob gesucht wird, alles",
+		"  aktuell ist oder die Prüfung fehlschlug. Sucht im Titel alle",
+		"  5 Minuten erneut. Fix: eine alte GitHub-Release konnte die",
+		"  Suche blockieren.",
+	}},
 	{"1.18.0-beta", []string{
 		"Neue Gegner: Höhlenspinnen (ab Stufe 5) spucken bremsende Netze,",
 		"  Felsgolems (ab Stufe 7) stampfen den Boden unter dir weg.",

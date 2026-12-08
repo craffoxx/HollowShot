@@ -411,6 +411,12 @@ func main() {
 		deleteRun(g)
 		return
 	}
+	if os.Getenv("UPDCHECK") != "" {
+		updCheck()
+		time.Sleep(6 * time.Second)
+		fmt.Println("state", upd.state, "latest", upd.latest, "check", upd.check, "url", upd.assetURL)
+		return
+	}
 	if os.Getenv("UPDTEST") != "" {
 		resizeFB(640, 380)
 		g := newGame()
