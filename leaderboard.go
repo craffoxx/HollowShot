@@ -107,6 +107,10 @@ func lbGet(board int) ([]lbEntry, error) {
 				}
 			}
 		}
+		// old game versions sent endless runs to the normal board
+		if board == 0 && (e.note == "endlos" || e.stage > 20) {
+			continue
+		}
 		out = append(out, e)
 	}
 	return out, nil

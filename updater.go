@@ -15,8 +15,8 @@ import (
 // newest release; if its tag is newer than gameVersion the title screen
 // offers the update, downloads the new exe next to the old one and swaps it.
 const (
-	gameVersion = "1.15.0-beta"
-	updRepo     = "craffoxx/Pixelgruft" // "owner/repo" - empty = updates disabled
+	gameVersion = "1.15.1-beta"
+	updRepo     = "craffoxx/HollowShot" // "owner/repo" - empty = updates disabled
 )
 
 var upd struct {

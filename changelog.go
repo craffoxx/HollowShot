@@ -8,6 +8,11 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.15.1-beta", []string{
+		"Fix: Endlos-Runs alter Spielversionen tauchen nicht mehr in der",
+		"  Liste \"Bis Stufe 20\" auf.",
+		"Updates kommen jetzt aus dem umbenannten Repo HollowShot.",
+	}},
 	{"1.15.0-beta", []string{
 		"Härter: Bosse bewegen sich und greifen deutlich schneller an,",
 		"  Nahkampf-Bosse (Bestie, Wurm, Schleim, Koloss, Auge) am meisten.",
