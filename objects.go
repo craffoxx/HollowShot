@@ -168,6 +168,9 @@ func (g *Game) objDestroy(i int, m uint8) {
 			}
 			g.burst(x, y, 6, 0xc8ff9a, 0x6aa040, 8, -5, 0.8, 2)
 		}
+	case HEARTC:
+		g.heartT = 0
+		g.shake = math.Min(g.shake+0.5, 3)
 	case FOSSIL:
 		if !g.fossilBroken && !g.fossilDone {
 			g.fossilBroken = true
@@ -249,18 +252,49 @@ func (g *Game) portalTeleport(x, y, vx, vy float64, cd *float64) (float64, float
 
 func (g *Game) drawPortals() {
 	z := g.zoom
-	for _, p := range g.w.portals {
+	for k, p := range g.w.portals {
 		sx, sy := g.w2s(p.x, p.y)
-		r := math.Max(4, 1.7*z)
-		pulse := 1 + 0.08*math.Sin(g.time*5)
-		fillCircle(sx, sy, r*pulse+1, cBlack)
-		fillCircle(sx, sy, r*pulse, p.col)
-		fillCircle(sx, sy, r*0.72, mix(p.col, cWhite, 0.4))
-		fillCircle(sx, sy, r*0.55, mix(p.col, cBlack, 0.75))
-		for k := 0; k < 6; k++ {
-			a := -g.time*4 + float64(k)*math.Pi/3
-			rr := r * 0.35
-			pset(int(sx+math.Cos(a)*rr), int(sy+math.Sin(a)*rr), cWhite)
+		R := math.Max(6, 1.9*z)
+		dir := 1.0
+		if k%2 == 1 {
+			dir = -1 // the two ends swirl in opposite directions
+		}
+		// stone ring frame with a light top edge
+		fillCircle(sx, sy, R+2, cBlack)
+		fillCircle(sx, sy, R+1, 0x4a4a58)
+		for a := -2.6; a <= -0.5; a += 0.15 {
+			pset(int(sx+math.Cos(a)*R), int(sy+math.Sin(a)*R), 0x8a8aa0)
+		}
+		// glowing rune stones on the frame
+		for r := 0; r < 4; r++ {
+			a := float64(r)*math.Pi/2 + math.Pi/4
+			c := p.col
+			if int(g.time*3+float64(r))%4 == 0 {
+				c = cWhite
+			}
+			fillRect(int(sx+math.Cos(a)*R)-1, int(sy+math.Sin(a)*R)-1, 3, 3, c)
+		}
+		// vortex: dark depth, then rotating spiral arms in the pair colour
+		fillCircle(sx, sy, R-1, mix(p.col, cBlack, 0.8))
+		for arm := 0; arm < 3; arm++ {
+			for t := 0.0; t < 1; t += 0.06 {
+				a := dir*g.time*4 + float64(arm)*2.094 + t*4.5
+				rr := (R - 2) * (1 - t)
+				c := mix(p.col, cWhite, t*0.8)
+				pset(int(sx+math.Cos(a)*rr), int(sy+math.Sin(a)*rr), c)
+				if z >= 4 {
+					pset(int(sx+math.Cos(a)*rr)+1, int(sy+math.Sin(a)*rr), c)
+				}
+			}
+		}
+		core := R * (0.22 + 0.06*math.Sin(g.time*9))
+		fillCircle(sx, sy, core+1, p.col)
+		fillCircle(sx, sy, core, cWhite)
+		// sparks drifting into the vortex
+		if rand.Float64() < 0.25 && len(g.parts) < 1400 {
+			a := rand.Float64() * 6.283
+			d := 2.4
+			g.parts = append(g.parts, Part{p.x + math.Cos(a)*d, p.y + math.Sin(a)*d, -math.Cos(a) * 4, -math.Sin(a) * 4, 0.5, 0.5, 0, 1, cWhite, p.col})
 		}
 	}
 }

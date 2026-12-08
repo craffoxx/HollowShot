@@ -248,7 +248,7 @@ func (g *Game) renderPlay() {
 	g.applyLighting(lights)
 
 	// exit portal
-	if g.door.obj == OBJ_EXIT && w.rev[w.idx(w.ex, w.ey)] != 0 {
+	if (g.door.obj == OBJ_EXIT || g.door.obj == OBJ_ESCAPE || g.door.obj == OBJ_RISE) && w.rev[w.idx(w.ex, w.ey)] != 0 {
 		g.drawPortal(g.w2s(float64(w.ex)+0.5, float64(w.ey)+0.5))
 	}
 	// particles
@@ -350,6 +350,8 @@ func (g *Game) renderPlay() {
 	// balls
 	g.drawFalls()
 	g.drawPortals()
+	g.drawDrill()
+	g.drawLavaLine()
 	for _, b := range g.balls {
 		g.drawBall(b)
 	}

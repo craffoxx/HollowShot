@@ -22,6 +22,10 @@ const (
 	OBJ_TUTORIAL
 	OBJ_VAULT
 	OBJ_MERCH
+	OBJ_ESCAPE
+	OBJ_RISE
+	OBJ_DRILL
+	OBJ_HEART
 	NOBJ
 )
 
@@ -43,6 +47,10 @@ var objInfo = [NOBJ]struct {
 	{"Tutorial", "Folge den Anweisungen", cYellow},
 	{"Schatzkammer", "40 s plündern, ohne Ziel und ohne Fäulnis", cMustard},
 	{"Versteckter Händler", "Ein Händlerbesuch - die Ebene wird übersprungen", cPink},
+	{"Flucht", "Die Höhle stürzt ein - grab dich nach oben zum Ausgang", 0xc0a070},
+	{"Lavaflut", "Lava steigt von unten - erreiche den Ausgang oben", cOrange},
+	{"Bohrmaschine", "Räum der Maschine den Weg frei bis in die Tiefe", 0xd8a030},
+	{"Herz der Höhle", "Zerstöre das Kristallherz - es heilt sich selbst", 0xff3a70},
 }
 
 // objective goal values for a level. Goals scale with the field size and the
@@ -166,7 +174,7 @@ func (g *Game) offerDoors() {
 			}
 			return R_SHARDS
 		}
-		pool := []int{OBJ_EXIT, OBJ_GOLD, OBJ_PURGE, OBJ_POINTS, OBJ_TIME, OBJ_ORE, OBJ_RUNES, OBJ_CHESTS, OBJ_SURVIVE, OBJ_COMBO}
+		pool := []int{OBJ_EXIT, OBJ_GOLD, OBJ_PURGE, OBJ_POINTS, OBJ_TIME, OBJ_ORE, OBJ_RUNES, OBJ_CHESTS, OBJ_SURVIVE, OBJ_COMBO, OBJ_ESCAPE, OBJ_RISE, OBJ_DRILL, OBJ_HEART}
 		rand.Shuffle(len(pool), func(a, b int) { pool[a], pool[b] = pool[b], pool[a] })
 		for k := 0; k < 3; k++ {
 			d := Door{obj: pool[k], biome: actBiomes[act][rand.Intn(2)], reward: pickR(), reward2: -1}
@@ -285,6 +293,9 @@ func (g *Game) target() (float64, float64, bool) {
 		}
 		return float64(list[best][0]) + off, float64(list[best][1]) + off, true
 	}
+	if x, y, ok := g.goal2Target(); ok {
+		return x, y, true
+	}
 	switch g.door.obj {
 	case OBJ_EXIT:
 		return float64(w.ex) + 0.5, float64(w.ey) + 0.5, true
@@ -307,6 +318,9 @@ func (g *Game) target() (float64, float64, bool) {
 // objective progress 0..1 and a short status text
 func (g *Game) objProgress() (float64, string) {
 	need := g.objNeed
+	if p, s, ok := g.goal2Progress(); ok {
+		return p, s
+	}
 	switch g.door.obj {
 	case OBJ_POINTS:
 		return g.score / need, fmt.Sprintf("%s / %s", fmtNum(g.score), fmtNum(need))
@@ -342,6 +356,7 @@ func (g *Game) objProgress() (float64, string) {
 
 // checkObjective runs every frame
 func (g *Game) checkObjective(dt float64) {
+	g.goal2Check(dt)
 	switch g.door.obj {
 	case OBJ_POINTS:
 		if g.score >= g.objNeed {

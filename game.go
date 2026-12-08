@@ -169,6 +169,12 @@ type Game struct {
 	noMerch           bool
 	bannerEv          string
 	bannerEvT         float64
+	lavaY, lavaT      float64
+	drillX, drillY    float64
+	drillHP, drillT   float64
+	drillStuck        bool
+	heartT            float64
+	crumble           []crumbleCell
 	noRunSave         bool
 	slingNow          bool
 	pendShots         []pendShot
@@ -339,6 +345,7 @@ func (g *Game) loadLevel() {
 	g.balls, g.parts, g.lines, g.rings, g.projs, g.hazards = nil, nil, nil, nil, nil, nil
 	g.falls, g.gravDir, g.gravT, g.bioT, g.dug = nil, 0, 10, 0, nil
 	g.fossilDone, g.fossilBroken = false, false
+	g.crumble = nil
 	g.pendD, g.pendX = nil, nil
 	g.boss = nil
 	g.objDone = false
@@ -389,6 +396,7 @@ func (g *Game) loadLevel() {
 		g.addBonus(g.pendBonus, 40)
 		g.pendBonus = -1
 	}
+	g.goal2Start()
 	g.relicLevelStart()
 	g.levelModStart()
 }
@@ -617,6 +625,9 @@ func (g *Game) damage(i int, amt float64) {
 	if c := g.mods.crit + g.critAdd; c > 0 && rand.Float64() < c {
 		amt *= 3
 		g.relicCrit(i)
+	}
+	if m == HEARTC {
+		g.heartT = 0 // the heart only heals while you leave it alone
 	}
 	w.hp[i] -= float32(amt)
 	if w.hp[i] <= 0 {

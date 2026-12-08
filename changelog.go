@@ -8,6 +8,13 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.12.0-beta", []string{
+		"Neue Ziele: Flucht (die Höhle stürzt ein, grab dich nach oben),",
+		"  Lavaflut (Lava steigt von unten), Bohrmaschine (räum ihr den Weg",
+		"  frei) und Herz der Höhle (heilt sich, wenn du es in Ruhe lässt).",
+		"Herabstürzende Brocken bröckeln jetzt kurz, bevor sie fallen.",
+		"Portale haben ein neues Aussehen: Steinring mit Wirbel.",
+	}},
 	{"1.11.0-beta", []string{
 		"Tür-Modifikatoren: Finsternis, Instabil, Goldrausch oder Hast -",
 		"  härter, dafür gibt es eine zweite Belohnung.",

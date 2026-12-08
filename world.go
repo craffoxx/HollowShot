@@ -39,6 +39,7 @@ const (
 	GAS
 	SAND
 	FOSSIL
+	HEARTC
 	NMAT
 )
 
@@ -86,6 +87,7 @@ var mats = [NMAT]MatDef{
 	GAS:       {"Gasblase", 1, 2, rgb(160, 230, 110), 0.9, false, true},
 	SAND:      {"Geröll", 1, 1, rgb(180, 150, 110), 0, false, true},
 	FOSSIL:    {"Fossil", 3, 5, rgb(236, 226, 196), 0, false, false},
+	HEARTC:    {"Herz der Höhle", 12, 50, rgb(255, 60, 110), 0, true, false},
 }
 
 type Spec struct {
@@ -115,34 +117,36 @@ var biomes = []Biome{
 }
 
 type World struct {
-	W, H     int
-	mat      []uint8
-	hp       []float32
-	noise    []uint8
-	rev      []uint8
-	frozen   []uint8
-	poison   []float32
-	burn     []float32
-	col      []uint32
-	mcol     [NMAT]uint32
-	tex      [NMAT][3]uint32
-	pList    []int32
-	bList    []int32
-	inP      []bool
-	inB      []bool
-	cList    []int32
-	bg       uint32
-	gx, gy   int
-	ex, ey   int
-	sx, sy   int
-	nests    int
-	portals  []portal
-	fossil   bool
-	shape    int
-	nestPos  [][2]int
-	runePos  [][2]int
-	chestPos [][2]int
-	hpMult   float64
+	W, H       int
+	mat        []uint8
+	hp         []float32
+	noise      []uint8
+	rev        []uint8
+	frozen     []uint8
+	poison     []float32
+	burn       []float32
+	col        []uint32
+	mcol       [NMAT]uint32
+	tex        [NMAT][3]uint32
+	pList      []int32
+	bList      []int32
+	inP        []bool
+	inB        []bool
+	cList      []int32
+	bg         uint32
+	gx, gy     int
+	ex, ey     int
+	sx, sy     int
+	nests      int
+	portals    []portal
+	fossil     bool
+	hx, hy     int
+	heartCells []int
+	shape      int
+	nestPos    [][2]int
+	runePos    [][2]int
+	chestPos   [][2]int
+	hpMult     float64
 }
 
 // ---- noise ----
@@ -414,6 +418,7 @@ func genWorld(bi, lvl, W, H, obj int, elite bool) *World {
 	for i := 0; i < n; i++ {
 		w.hp[i] = float32(mats[w.mat[i]].hp * w.hpMult)
 	}
+	placeGoal2(w, obj)
 	decorateBiome(w, bi)
 	decorateObjects(w, lvl)
 	decorateRooms(w)
@@ -509,6 +514,7 @@ var matTex = [NMAT][3]uint32{
 	GAS:       tri(0xe0ffc0, 0xa0e070, 0x5a8a3a),
 	SAND:      tri(0xd8c098, 0xb0966e, 0x7a6448),
 	FOSSIL:    tri(0xfff8e0, 0xe8dcb8, 0xa89a70),
+	HEARTC:    tri(0xffa0c0, 0xff3a70, 0x8a0a30),
 }
 
 // 4x4 cell patterns: 0 base, 1 light, 2 dark
@@ -524,4 +530,4 @@ var patterns = [][4]string{
 }
 
 var matPat = [NMAT]int{BEDROCK: 2, DIRT: 1, STONE: 3, HARD: 2, ORE: 5, CRYSTAL: 4, WOOD: 6, MUSH: 1, ICE: 4, MAGMA: 2,
-	OBSID: 4, CORRUPT: 7, UPGRADE: 5, CHEST: 6, CHESTCORE: 5, GOLDEN: 4, CURSE: 7, MOSS: 1, BONE: 3, NEST: 7, BONUS: 4, SHARD: 4, BLOOM: 5, BUMPER: 5, ICICLE: 4, LAVA: 7, BARREL: 3, DOORW: 3, SWITCH: 5, GAS: 1, SAND: 1, FOSSIL: 3}
+	OBSID: 4, CORRUPT: 7, UPGRADE: 5, CHEST: 6, CHESTCORE: 5, GOLDEN: 4, CURSE: 7, MOSS: 1, BONE: 3, NEST: 7, BONUS: 4, SHARD: 4, BLOOM: 5, BUMPER: 5, ICICLE: 4, LAVA: 7, BARREL: 3, DOORW: 3, SWITCH: 5, GAS: 1, SAND: 1, FOSSIL: 3, HEARTC: 5}

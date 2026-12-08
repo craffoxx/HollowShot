@@ -355,6 +355,51 @@ func main() {
 		fmt.Println("mixer ok, voices", len(voices), "near-clip samples", clip)
 		return
 	}
+	if os.Getenv("GOALTEST") != "" {
+		resizeFB(640, 380)
+		for _, ob := range []int{OBJ_ESCAPE, OBJ_RISE, OBJ_DRILL, OBJ_HEART} {
+			rand.Seed(int64(400 + ob))
+			g := newGame()
+			g.meta.TutDone, g.meta.Runs, g.meta.SeenVer = true, 5, gameVersion
+			g.newRun()
+			g.floor = 7
+			g.door = Door{obj: ob, biome: 1, reward: R_SHARDS, reward2: -1}
+			g.loadLevel()
+			g.st = ST_PLAY
+			for f := 0; f < 60*40 && g.st == ST_PLAY; f++ {
+				g.hearts = g.maxHearts
+				if f%40 == 0 {
+					tx, ty, _ := g.target()
+					g.fireAt(math.Atan2(ty-g.ly, tx-g.lx), 1)
+					g.fireCD = 0
+				}
+				g.update(1.0 / 60)
+				if f == 60*6 {
+					g.banner = 0
+					g.render()
+					shot(fmt.Sprintf("/tmp/goal%d.png", ob))
+				}
+			}
+			p, txt := g.objProgress()
+			fmt.Printf("%-15s nach 40s: %.0f%% %s  st=%d\n", objInfo[ob].name, p*100, txt, g.st)
+			// force completion paths
+			switch ob {
+			case OBJ_ESCAPE, OBJ_RISE:
+				g.lx, g.ly = float64(g.w.ex)+0.5, float64(g.w.ey)+0.5
+			case OBJ_DRILL:
+				g.drillY = g.objNeed
+			case OBJ_HEART:
+				for _, i := range g.w.heartCells {
+					g.damage(i, 1e9)
+				}
+			}
+			for f := 0; f < 10 && g.st == ST_PLAY; f++ {
+				g.update(1.0 / 60)
+			}
+			fmt.Println("  abgeschlossen:", g.objDone)
+		}
+		return
+	}
 	if os.Getenv("DOORTEST") != "" {
 		resizeFB(640, 380)
 		g := newGame()

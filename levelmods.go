@@ -119,11 +119,36 @@ func (g *Game) modValMul() float64 {
 	return f
 }
 
+type crumbleCell struct {
+	i int
+	t float64
+}
+
 func (g *Game) levelModTick(dt float64) {
 	d := g.door
 	if d.obj == OBJ_BOSS || d.obj == OBJ_TUTORIAL {
 		return
 	}
+	if len(g.crumble) > 0 {
+		w := g.w
+		keep := g.crumble[:0]
+		for _, c := range g.crumble {
+			c.t -= dt
+			x, y := float64(c.i%w.W)+0.5, float64(c.i/w.W)+0.5
+			if rand.Float64() < 0.5 && len(g.parts) < 1400 {
+				g.parts = append(g.parts, Part{x + rand.Float64() - 0.5, y + 0.5, 0, 2, 0.4, 0.4, 20, 1, mats[w.mat[c.i]].col, cGrey1})
+			}
+			if c.t <= 0 {
+				if m := w.mat[c.i]; m != EMPTY && m != BEDROCK && !mats[m].special {
+					g.dropCell(c.i)
+				}
+				continue
+			}
+			keep = append(keep, c)
+		}
+		g.crumble = keep
+	}
+	g.goal2Tick(dt)
 	g.evGold -= dt
 	if g.evT > 0 {
 		g.evT -= dt
@@ -208,7 +233,8 @@ func (g *Game) dropNearPlayer() {
 				break
 			}
 			if w.mat[i+w.W] == EMPTY {
-				g.dropCell(i)
+				// crumbles for a moment before it falls - you can see it coming
+				g.crumble = append(g.crumble, crumbleCell{i, 0.8})
 				return
 			}
 			break
