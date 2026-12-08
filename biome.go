@@ -94,6 +94,16 @@ func (g *Game) biomeTick(dt float64) {
 		return
 	}
 	g.updateFalls(dt)
+	g.screeT += dt
+	if g.screeT > 0.07 {
+		g.screeT = 0
+		g.stepScree()
+	}
+	g.portalCD -= dt
+	if x, y, ok := g.portalTeleport(g.lx, g.ly, g.pvx, g.pvy, &g.portalCD); ok && g.boxFree(x, y) {
+		g.lx, g.ly = x, y
+		g.portalCD = 1.5
+	}
 	g.bioT += dt
 	switch g.bi {
 	case BI_MOSS:

@@ -8,6 +8,14 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.9.0-beta", []string{
+		"Neue Höhlen-Objekte in allen Biomen:",
+		"  Sprengfässer: gewaltige Explosion - nicht danebenstehen!",
+		"  Portale: Kugeln und du selbst reisen zum Partner-Portal.",
+		"  Schatzkammern hinter Steintüren - finde den Schalter in der Nähe.",
+		"  Gasblasen: Giftgas, und bei Feuer eine Explosion.",
+		"  Geröll: stürzt herunter, wenn du es untergräbst.",
+	}},
 	{"1.8.0-beta", []string{
 		"Lebendige Biome - jedes spielt sich jetzt anders:",
 		"  Moosgruft: Moos wächst in deine Gänge nach und bildet Blüten.",

@@ -349,6 +349,7 @@ func (g *Game) renderPlay() {
 	g.drawPlayer(lsx, lsy)
 	// balls
 	g.drawFalls()
+	g.drawPortals()
 	for _, b := range g.balls {
 		g.drawBall(b)
 	}

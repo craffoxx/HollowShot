@@ -159,6 +159,7 @@ type Game struct {
 	bioT, gravT       float64
 	gravDir           int
 	dug               []int
+	screeT, portalCD  float64
 	noRunSave         bool
 	slingNow          bool
 	pendShots         []pendShot
@@ -581,7 +582,7 @@ func (g *Game) damage(i int, amt float64) {
 		return
 	}
 	m := w.mat[i]
-	if m == EMPTY || m == BEDROCK || m == BUMPER {
+	if m == EMPTY || m == BEDROCK || m == BUMPER || m == DOORW {
 		return
 	}
 	if m == LAVA {
@@ -649,6 +650,7 @@ func (g *Game) destroy(i int) {
 	g.paint(i)
 	g.relicDestroy(i, int(m), wasPoisoned)
 	g.biomeDestroy(i, m)
+	g.objDestroy(i, m)
 	playSoundV(sndBreak, 0.5, 0.8+rand.Float64()*0.5)
 	if len(g.parts) < 1400 && rand.Float64() < 0.4*partMul(g) {
 		a := rand.Float64() * 6.283

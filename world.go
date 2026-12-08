@@ -33,6 +33,11 @@ const (
 	BUMPER
 	ICICLE
 	LAVA
+	BARREL
+	DOORW
+	SWITCH
+	GAS
+	SAND
 	NMAT
 )
 
@@ -74,6 +79,11 @@ var mats = [NMAT]MatDef{
 	BUMPER:    {"Sprungpilz", 0, 0, rgb(255, 90, 160), 0, true, false},
 	ICICLE:    {"Eiszapfen", 2, 2, rgb(200, 240, 255), 0, false, true},
 	LAVA:      {"Lava", 0, 0, rgb(255, 110, 30), 0, false, false},
+	BARREL:    {"Sprengfass", 2, 5, rgb(200, 60, 40), 0.6, false, false},
+	DOORW:     {"Steintür", 0, 0, rgb(150, 140, 120), 0, true, false},
+	SWITCH:    {"Schalter", 1, 10, rgb(255, 220, 60), 0, true, false},
+	GAS:       {"Gasblase", 1, 2, rgb(160, 230, 110), 0.9, false, true},
+	SAND:      {"Geröll", 1, 1, rgb(180, 150, 110), 0, false, true},
 }
 
 type Spec struct {
@@ -124,6 +134,7 @@ type World struct {
 	ex, ey   int
 	sx, sy   int
 	nests    int
+	portals  []portal
 	nestPos  [][2]int
 	runePos  [][2]int
 	chestPos [][2]int
@@ -396,6 +407,7 @@ func genWorld(bi, lvl, W, H, obj int, elite bool) *World {
 		w.hp[i] = float32(mats[w.mat[i]].hp * w.hpMult)
 	}
 	decorateBiome(w, bi)
+	decorateObjects(w, lvl)
 	return w
 }
 
@@ -482,6 +494,11 @@ var matTex = [NMAT][3]uint32{
 	BUMPER:    tri(0xffb0d8, 0xff4aa0, 0x8a1a5a),
 	ICICLE:    tri(0xffffff, 0xc8f0ff, 0x7ab8d8),
 	LAVA:      tri(0xffe060, 0xff7a20, 0xc0300c),
+	BARREL:    tri(0xff8a5a, 0xc83a28, 0x5a1a10),
+	DOORW:     tri(0xc8bea0, 0x968c78, 0x5a5448),
+	SWITCH:    tri(0xfff6b0, 0xffd83a, 0x8a6a10),
+	GAS:       tri(0xe0ffc0, 0xa0e070, 0x5a8a3a),
+	SAND:      tri(0xd8c098, 0xb0966e, 0x7a6448),
 }
 
 // 4x4 cell patterns: 0 base, 1 light, 2 dark
@@ -497,4 +514,4 @@ var patterns = [][4]string{
 }
 
 var matPat = [NMAT]int{BEDROCK: 2, DIRT: 1, STONE: 3, HARD: 2, ORE: 5, CRYSTAL: 4, WOOD: 6, MUSH: 1, ICE: 4, MAGMA: 2,
-	OBSID: 4, CORRUPT: 7, UPGRADE: 5, CHEST: 6, CHESTCORE: 5, GOLDEN: 4, CURSE: 7, MOSS: 1, BONE: 3, NEST: 7, BONUS: 4, SHARD: 4, BLOOM: 5, BUMPER: 5, ICICLE: 4, LAVA: 7}
+	OBSID: 4, CORRUPT: 7, UPGRADE: 5, CHEST: 6, CHESTCORE: 5, GOLDEN: 4, CURSE: 7, MOSS: 1, BONE: 3, NEST: 7, BONUS: 4, SHARD: 4, BLOOM: 5, BUMPER: 5, ICICLE: 4, LAVA: 7, BARREL: 3, DOORW: 3, SWITCH: 5, GAS: 1, SAND: 1}

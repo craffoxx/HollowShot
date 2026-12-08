@@ -355,6 +355,63 @@ func main() {
 		fmt.Println("mixer ok, voices", len(voices), "near-clip samples", clip)
 		return
 	}
+	if os.Getenv("OBJTEST") != "" {
+		resizeFB(640, 380)
+		for k := 0; k < 4; k++ {
+			rand.Seed(int64(200 + k))
+			g := newGame()
+			g.meta.TutDone, g.meta.Runs = true, 5
+			g.newRun()
+			g.floor = 6 + k*3
+			g.door = Door{obj: OBJ_TIME, biome: k, reward: R_SHARDS, reward2: -1}
+			g.loadLevel()
+			g.st = ST_PLAY
+			w := g.w
+			cnt := map[uint8]int{}
+			for _, m := range w.mat {
+				cnt[m]++
+			}
+			fmt.Printf("Feld %dx%d: Fässer %d Gas %d Geröll %d Türen %d Schalter %d Portale %d\n", w.W, w.H, cnt[BARREL]/4, cnt[GAS], cnt[SAND], cnt[DOORW], cnt[SWITCH], len(w.portals))
+			// reveal everything for the screenshot
+			for i := range w.rev {
+				w.rev[i] = 1
+				g.paint(i)
+			}
+			// open the switch, blow a barrel, undermine scree
+			for i, m := range w.mat {
+				if m == SWITCH {
+					g.damage(i, 1e9)
+					break
+				}
+			}
+			for i, m := range w.mat {
+				if m == BARREL {
+					g.lx, g.ly = float64(i%w.W)+0.5, float64(i/w.W)-6
+					g.damage(i, 1e9)
+					break
+				}
+			}
+			for f := 0; f < 120; f++ {
+				g.hearts = g.maxHearts
+				g.update(1.0 / 60)
+			}
+			c2 := 0
+			for _, m := range w.mat {
+				if m == DOORW {
+					c2++
+				}
+			}
+			fmt.Println("  Türen nach Schalter:", c2, "Herzen", g.hearts)
+			if len(w.portals) > 0 {
+				g.zoom = 6
+				g.banner = 0
+				g.camX, g.camY = w.portals[0].x, w.portals[0].y
+				g.render()
+				shot(fmt.Sprintf("/tmp/obj%d.png", k))
+			}
+		}
+		return
+	}
 	if os.Getenv("BIOMETEST") != "" {
 		resizeFB(640, 380)
 		for bi := 0; bi < len(biomes); bi++ {
