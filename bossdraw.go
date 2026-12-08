@@ -567,7 +567,7 @@ func (g *Game) drawDarkness() {
 	if b != nil && !b.dead && b.darkT > 0 {
 		f = math.Min(1, math.Min(b.darkT, 5.5-b.darkT)*2)
 	}
-	if g.door.mod == MOD_DARK && g.st == ST_PLAY {
+	if (g.door.mod == MOD_DARK || g.evDark > 0) && g.st == ST_PLAY {
 		f = math.Max(f, 0.93)
 	}
 	if f <= 0 {

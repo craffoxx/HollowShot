@@ -205,6 +205,7 @@ type Game struct {
 	demo              *demoState
 	idleT             float64
 	idleIn            int
+	evDark            float64
 	enemies           []*Enemy
 	enemyT            float64
 	arenaWave         int
@@ -446,6 +447,7 @@ func (g *Game) loadLevel() {
 	}
 	g.goal2Start()
 	g.relicLevelStart()
+	g.evDark = 0
 	g.levelModStart()
 	g.placeTraps()
 	if dc := g.depthCurse(); dc > 0 && g.floor%10 == 1 {

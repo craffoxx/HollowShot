@@ -67,6 +67,7 @@ var achList = []Ach{
 	{"vault", "Einbrecher", "Plündere eine Schatzkammer", "Einbrecher", 0, lvlObj(OBJ_VAULT)},
 	{"syn", "Gute Mischung", "Löse eine Synergie aus", "Alchemist", 0x60e0e0, func(g *Game, ev int) bool { return len(g.meta.Syn) >= 1 }},
 	{"syn8", "Meister der Mischung", "Entdecke 8 Synergien", "Großalchemist", 0x30ffd0, func(g *Game, ev int) bool { return len(g.meta.Syn) >= 8 }},
+	{"champ", "Championjäger", "Besiege einen Champion", "Championjäger", 0xffc040, func(g *Game, ev int) bool { return g.meta.Stat["champ"] >= 1 }},
 	{"r50", "Stammgast", "Spiele 50 Runs", "Stammgast", 0x70b0b0, func(g *Game, ev int) bool { return g.meta.Runs >= 50 }},
 	{"tut", "Lernbereit", "Schließe das Tutorial ab", "Schüler", 0, func(g *Game, ev int) bool { return g.meta.TutDone }},
 	{"name", "Ich bin ich", "Gib dir einen Namen", "Namhaft", 0, func(g *Game, ev int) bool { return g.meta.Name != "" }},

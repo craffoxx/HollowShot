@@ -13,9 +13,13 @@ const (
 	EN_BAT = iota
 	EN_WORM
 	EN_SLIME
+	EN_SPIDER
+	EN_GOLEM
 )
 
-var enemyNames = []string{"Fledermaus", "Steinwurm", "Schleim"}
+var champNames = []string{"Grimmzahn", "Die Alte Mutter", "Felsfaust", "Schattenweber", "Knochenbrecher", "Fahlauge", "Moderkönig", "Glutherz"}
+
+var enemyNames = []string{"Fledermaus", "Steinwurm", "Schleim", "Höhlenspinne", "Felsgolem"}
 
 type Enemy struct {
 	kind         int
@@ -27,6 +31,7 @@ type Enemy struct {
 	seg          [][2]float64
 	ang          float64
 	elite        bool
+	champ        string // name of a champion (mini boss), empty otherwise
 }
 
 // spawnLevelEnemies: a few enemies per level, more in deeper levels
@@ -51,9 +56,28 @@ func (g *Game) spawnLevelEnemies() {
 	for k := 0; k < n; k++ {
 		g.spawnEnemy(g.pickEnemyKind(), 25)
 	}
+	// champion: a named mini boss that guards an artifact
+	if g.floor >= 8 && d.obj != OBJ_VAULT && d.obj != OBJ_MERCH && rand.Float64() < 0.25 {
+		kind := []int{EN_SLIME, EN_SPIDER, EN_GOLEM, EN_BAT}[rand.Intn(4)]
+		if e := g.spawnEnemy(kind, 30); e != nil {
+			e.champ = champNames[rand.Intn(len(champNames))]
+			e.elite = true
+			e.hp *= 10
+			e.max = e.hp
+			e.r *= 1.5
+			e.size = 1
+			g.toast(e.champ+" lauert in dieser Höhle!", cYellow)
+		}
+	}
 }
 
 func (g *Game) pickEnemyKind() int {
+	if g.floor >= 5 && rand.Float64() < 0.25 && (g.bi == BI_MUSH || g.bi == BI_VOID || g.bi == BI_CRYSTAL) {
+		return EN_SPIDER
+	}
+	if g.floor >= 7 && rand.Float64() < 0.2 && (g.bi == BI_MAGMA || g.bi == BI_FROST || g.bi == BI_MOSS) {
+		return EN_GOLEM
+	}
 	switch g.bi {
 	case BI_MOSS, BI_MAGMA:
 		return []int{EN_BAT, EN_WORM, EN_WORM}[rand.Intn(3)]
@@ -95,6 +119,12 @@ func (g *Game) spawnEnemy(kind int, minD float64) *Enemy {
 			}
 		case EN_SLIME:
 			e.hp, e.r, e.size = hp*1.6, 1.0, 2
+		case EN_SPIDER:
+			e.hp, e.r = hp*1.5, 0.9
+			e.st = 1 + rand.Float64()*2
+		case EN_GOLEM:
+			e.hp, e.r = hp*8, 1.4
+			e.st = 2
 		}
 		e.max = e.hp
 		g.enemies = append(g.enemies, e)
@@ -217,6 +247,51 @@ func (g *Game) updateEnemies(dt float64) {
 			} else {
 				e.vy = 0
 			}
+		case EN_SPIDER:
+			// creeps closer, keeps some distance and spits slowing webs
+			e.st -= dt
+			want := 0.0
+			if dist < 24 {
+				want = 3.5
+				if dist < 8 {
+					want = -3
+				}
+			}
+			e.vx += (dx/math.Max(dist, 0.1)*want - e.vx) * 3 * dt
+			e.vy += (dy/math.Max(dist, 0.1)*want - e.vy) * 3 * dt
+			if nx := e.x + e.vx*dt; free(nx, e.y) {
+				e.x = nx
+			}
+			if ny := e.y + e.vy*dt; free(e.x, ny) {
+				e.y = ny
+			}
+			if e.st <= 0 && dist < 22 {
+				e.st = 2.6 + rand.Float64()
+				s := 12.0
+				g.projs = append(g.projs, Proj{x: e.x, y: e.y, vx: dx / dist * s, vy: dy / dist * s, life: 2.5, kind: 3, c1: cWhite, c2: 0xc0c0d0})
+			}
+		case EN_GOLEM:
+			// slow walker; when close it slams the ground (telegraphed)
+			e.vy = math.Min(e.vy+40*dt, 30)
+			e.st -= dt
+			dir := 0.0
+			if dist < 30 {
+				dir = math.Copysign(2.2, dx)
+			}
+			e.vx += (dir - e.vx) * 4 * dt
+			if nx := e.x + e.vx*dt; free(nx, e.y) && free(nx, e.y-0.6) {
+				e.x = nx
+			}
+			if ny := e.y + e.vy*dt; free(e.x, ny+math.Copysign(e.r*0.6, e.vy)) {
+				e.y = ny
+			} else {
+				e.vy = 0
+			}
+			if e.st <= 0 && dist < 9 {
+				e.st = 3.2
+				g.spawnHazard(g.lx, g.ly, 2.6, 0.9)
+				g.shake = math.Max(g.shake, 1.5)
+			}
 		}
 		// contact damage
 		hitR := e.r + 0.6
@@ -228,7 +303,7 @@ func (g *Game) updateEnemies(dt float64) {
 			}
 		}
 		if dist < hitR && g.invuln <= 0 {
-			g.hurt([]string{"Eine Fledermaus hat dich gebissen!", "Ein Steinwurm hat dich erwischt!", "Ein Schleim hat dich erwischt!"}[e.kind])
+			g.hurt([]string{"Eine Fledermaus hat dich gebissen!", "Ein Steinwurm hat dich erwischt!", "Ein Schleim hat dich erwischt!", "Eine Höhlenspinne hat dich gebissen!", "Ein Felsgolem hat dich zerquetscht!"}[e.kind])
 		}
 		alive = append(alive, e)
 	}
@@ -253,6 +328,11 @@ func (g *Game) damageEnemy(e *Enemy, d float64) bool {
 		return false
 	}
 	e.dead = true
+	if e.champ != "" {
+		g.stat("champ", 1)
+		g.hitStop(0.12)
+		g.showCards("CHAMPION BESIEGT", e.champ+" hinterlässt ein Artefakt", g.artCards(3, RAR_RARE), nil)
+	}
 	pv := 30 * g.mult * (1 + g.mods.points) * g.depthV * g.modValMul()
 	if e.elite {
 		pv *= 3
@@ -263,7 +343,7 @@ func (g *Game) damageEnemy(e *Enemy, d float64) bool {
 	g.hitStop(0.035)
 	g.stat("kill", 1)
 	g.addFloat(e.x, e.y-1, "+"+fmtNum(pv), cYellow, false)
-	col := []uint32{0x8a5ab0, 0xb08a6a, 0x7ad05a}[e.kind]
+	col := []uint32{0x8a5ab0, 0xb08a6a, 0x7ad05a, 0xd0d0e0, 0x9a8a7a}[e.kind]
 	g.burst(e.x, e.y, 12, cWhite, col, 18, 0, 0.6, 2)
 	if rand.Float64() < 0.25 {
 		g.splitters++
@@ -341,7 +421,12 @@ func (g *Game) drawEnemies() {
 		flash := e.hurtT > 0
 		if e.elite {
 			gr := math.Max(4, 1.5*z) + math.Sin(g.time*8)*1.2
-			blendCircle(sx, sy, gr, cRedL, 0.35)
+			gc := uint32(cRedL)
+			if e.champ != "" {
+				gc = cYellow
+				gr *= 1.6
+			}
+			blendCircle(sx, sy, gr, gc, 0.35)
 		}
 		switch e.kind {
 		case EN_BAT:
@@ -409,6 +494,39 @@ func (g *Game) drawEnemies() {
 			fillEllipse(sx-r*0.3, sy-r*0.1, r*0.25, r*0.2, 0xc0ffa0)
 			pset(int(sx-r*0.25), int(sy+r*0.1), cBlack)
 			pset(int(sx+r*0.25), int(sy+r*0.1), cBlack)
+		case EN_SPIDER:
+			r := math.Max(2, e.r*z)
+			c := uint32(0x3a3044)
+			if flash {
+				c = cWhite
+			}
+			for k := 0; k < 8; k++ {
+				a := float64(k)*0.785 + math.Sin(e.t*12+float64(k))*0.15
+				line(int(sx), int(sy), int(sx+math.Cos(a)*r*1.7), int(sy+math.Sin(a)*r*1.5), 0x201828)
+			}
+			fillCircle(sx, sy, r+1, cBlack)
+			fillCircle(sx, sy, r, c)
+			pset(int(sx-r*0.3), int(sy-r*0.2), cRedL)
+			pset(int(sx+r*0.3), int(sy-r*0.2), cRedL)
+		case EN_GOLEM:
+			r := math.Max(3, e.r*z)
+			c := uint32(0x7a6a5a)
+			if flash {
+				c = cWhite
+			}
+			fillRect(int(sx-r)-1, int(sy-r)-1, int(2*r)+2, int(2*r)+2, cBlack)
+			fillRect(int(sx-r), int(sy-r), int(2*r), int(2*r), c)
+			fillRect(int(sx-r), int(sy-r), int(2*r), int(r*0.4), 0x9a8a7a)
+			eye := uint32(cOrange)
+			if e.st < 0.8 && int(g.time*10)%2 == 0 {
+				eye = cRedL
+			}
+			fillRect(int(sx-r*0.5), int(sy-r*0.3), maxi(1, int(r*0.3)), maxi(1, int(r*0.25)), eye)
+			fillRect(int(sx+r*0.2), int(sy-r*0.3), maxi(1, int(r*0.3)), maxi(1, int(r*0.25)), eye)
+		}
+		if e.champ != "" {
+			drawTextC(int(sx)+1, int(sy-e.r*z-13), e.champ, cBlack, 1)
+			drawTextC(int(sx), int(sy-e.r*z-14), e.champ, cYellow, 1)
 		}
 		if e.hp < e.max {
 			segBar(int(sx-z), int(sy-e.r*z-5), int(2*z), 1, e.hp/e.max, cRedL, 0)

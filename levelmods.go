@@ -33,9 +33,14 @@ const (
 	EV_CRYSTALRAIN
 	EV_GOLDRUSH
 	EV_FLOOD
+	EV_BLACKOUT
+	EV_SWARM
+	NEV
 )
 
-var eventNames = []string{"ERDBEBEN!", "KRISTALLREGEN!", "GOLDRAUSCH!", "FÄULNISFLUT!"}
+var eventNames = []string{"ERDBEBEN!", "KRISTALLREGEN!", "GOLDRAUSCH!", "FÄULNISFLUT!", "STROMAUSFALL!", "FLEDERMAUSSCHWARM!"}
+
+var eventCols = []uint32{0xc0a070, 0x9fe4ff, cYellow, cPink, 0x8080a0, 0x8a5ab0}
 
 // decorateDoors adds modifiers and special doors to a fresh door offer
 func (g *Game) decorateDoors(pickR func() int) {
@@ -101,7 +106,7 @@ func (g *Game) levelModStart() {
 		if g.dm(DM_STORM) {
 			g.evT = 6
 		}
-		g.evKind = rand.Intn(4)
+		g.evKind = rand.Intn(NEV)
 	}
 }
 
@@ -165,6 +170,7 @@ func (g *Game) levelModTick(dt float64) {
 	}
 	g.goal2Tick(dt)
 	g.evGold -= dt
+	g.evDark -= dt
 	if g.evT > 0 {
 		g.evT -= dt
 		if g.evT <= 0 {
@@ -175,7 +181,7 @@ func (g *Game) levelModTick(dt float64) {
 				if g.dm(DM_STORM) {
 					g.evT = 9 + rand.Float64()*6
 				}
-				g.evKind = rand.Intn(4)
+				g.evKind = rand.Intn(NEV)
 			}
 		}
 	}
@@ -200,10 +206,16 @@ func (g *Game) levelModTick(dt float64) {
 
 func (g *Game) startEvent(k int) {
 	w := g.w
-	g.toast(eventNames[k], []uint32{0xc0a070, 0x9fe4ff, cYellow, cPink}[k])
+	g.toast(eventNames[k], eventCols[k])
 	g.bannerEv, g.bannerEvT = eventNames[k], 2.5
-	g.bannerCol = []uint32{0xc0a070, 0x9fe4ff, cYellow, cPink}[k]
+	g.bannerCol = eventCols[k]
 	switch k {
+	case EV_BLACKOUT:
+		g.evDark = 12
+	case EV_SWARM:
+		for n := 0; n < 4+g.floor/4; n++ {
+			g.spawnEnemy(EN_BAT, 10)
+		}
 	case EV_QUAKE:
 		g.evQuake = 3.5
 		playSound(sndBoom)

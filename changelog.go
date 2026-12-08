@@ -8,6 +8,14 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.18.0-beta", []string{
+		"Neue Gegner: Höhlenspinnen (ab Stufe 5) spucken bremsende Netze,",
+		"  Felsgolems (ab Stufe 7) stampfen den Boden unter dir weg.",
+		"Champions ab Stufe 8: benannte Minibosse mit goldenem Schein,",
+		"  besiegt hinterlassen sie ein seltenes Artefakt.",
+		"Neue Ereignisse: Stromausfall (Dunkelheit) und Fledermausschwarm.",
+		"Neuer Erfolg: Championjäger.",
+	}},
 	{"1.17.0-beta", []string{
 		"Kugel-Meisterschaft: Schaden mit einer Kugelart gibt Sterne,",
 		"  jeder Stern dauerhaft +4% Schaden für diese Art.",

@@ -376,6 +376,41 @@ func main() {
 		fmt.Println(strings.Join(shots, " "))
 		return
 	}
+	if os.Getenv("NEWENTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.newRun()
+		g.floor = 8
+		g.offerDoors()
+		g.pickDoor(1)
+		g.enemies = nil
+		sp := g.spawnEnemy(EN_SPIDER, 4)
+		gl := g.spawnEnemy(EN_GOLEM, 4)
+		ch := g.spawnEnemy(EN_SLIME, 4)
+		ch.champ, ch.elite = "Grimmzahn", true
+		for _, e := range []*Enemy{sp, gl, ch} {
+			if e != nil {
+				e.x, e.y = g.lx+float64(rand.Intn(9)-4), g.ly-2
+			}
+		}
+		g.invuln = 999
+		for f := 0; f < 240; f++ {
+			g.update(1.0 / 60)
+			in.endFrame()
+		}
+		g.zoom = 7
+		g.render()
+		shot("/tmp/newen.png")
+		fmt.Println("projs", len(g.projs), "hazards", len(g.hazards), "gegner", len(g.enemies))
+		g.damageEnemy(ch, 1e9)
+		fmt.Println("nach Champion: st", g.st, "karten", len(g.cards), g.cardTitle)
+		for k := 0; k < NEV; k++ {
+			g.startEvent(k)
+		}
+		fmt.Println("events ok, dunkel", g.evDark, "gegner", len(g.enemies))
+		deleteRun(g)
+		return
+	}
 	if os.Getenv("UPDTEST") != "" {
 		resizeFB(640, 380)
 		g := newGame()
