@@ -355,6 +355,59 @@ func main() {
 		fmt.Println("mixer ok, voices", len(voices), "near-clip samples", clip)
 		return
 	}
+	if os.Getenv("ENEMYTEST") != "" {
+		resizeFB(640, 380)
+		for _, ob := range []int{OBJ_TIME, OBJ_ARENA} {
+			for bi := 0; bi < 3; bi++ {
+				rand.Seed(int64(500 + ob*10 + bi))
+				g := newGame()
+				g.meta.TutDone, g.meta.Runs, g.meta.SeenVer = true, 5, gameVersion
+				g.newRun()
+				g.floor = 9
+				g.door = Door{obj: ob, biome: []int{BI_MOSS, BI_MUSH, BI_VOID}[bi], reward: R_SHARDS, reward2: -1}
+				g.loadLevel()
+				g.st = ST_PLAY
+				start := len(g.enemies)
+				kinds := map[int]int{}
+				for _, e := range g.enemies {
+					kinds[e.kind]++
+				}
+				hurts := 0
+				for f := 0; f < 60*90 && g.st == ST_PLAY && !g.objDone; f++ {
+					h := g.hearts
+					if f%20 == 0 {
+						tx, ty, ok := g.target()
+						a := float64(f) * 0.7
+						if ok {
+							a = math.Atan2(ty-g.ly, tx-g.lx)
+						}
+						g.fireAt(a, 1)
+						g.fireCD = 0
+					}
+					g.update(1.0 / 60)
+					if g.hearts < h {
+						hurts++
+					}
+					g.hearts = g.maxHearts
+					if f == 60*8 && bi == 1 && ob == OBJ_ARENA {
+						g.banner = 0
+						g.enemies = append(g.enemies, &Enemy{kind: EN_BAT, x: g.lx + 5, y: g.ly - 3, hp: 1, max: 1, r: 0.7},
+							&Enemy{kind: EN_SLIME, x: g.lx - 5, y: g.ly, hp: 1, max: 2, r: 1, size: 2},
+							&Enemy{kind: EN_WORM, x: g.lx + 2, y: g.ly + 4, hp: 1, max: 1, r: 0.8, seg: [][2]float64{{g.lx + 3, g.ly + 4}, {g.lx + 4, g.ly + 4}, {g.lx + 5, g.ly + 5}, {g.lx + 6, g.ly + 5}}})
+						for _, e := range g.enemies {
+							i := g.w.idx(int(e.x), int(e.y))
+							g.w.rev[i] = 1
+						}
+						g.camX, g.camY = g.lx, g.ly
+						g.render()
+						shot("/tmp/enemies.png")
+					}
+				}
+				fmt.Printf("%-10s %-14s Gegner start %d %v  danach %d  Welle %d  Treffer abbekommen %d  fertig %v\n", objInfo[ob].name, biomes[g.bi].name, start, kinds, len(g.enemies), g.arenaWave, hurts, g.objDone)
+			}
+		}
+		return
+	}
 	if os.Getenv("GOALTEST") != "" {
 		resizeFB(640, 380)
 		for _, ob := range []int{OBJ_ESCAPE, OBJ_RISE, OBJ_DRILL, OBJ_HEART} {

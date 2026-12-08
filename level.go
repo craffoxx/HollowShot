@@ -26,6 +26,7 @@ const (
 	OBJ_RISE
 	OBJ_DRILL
 	OBJ_HEART
+	OBJ_ARENA
 	NOBJ
 )
 
@@ -51,6 +52,7 @@ var objInfo = [NOBJ]struct {
 	{"Lavaflut", "Lava steigt von unten - erreiche den Ausgang oben", cOrange},
 	{"Bohrmaschine", "Räum der Maschine den Weg frei bis in die Tiefe", 0xd8a030},
 	{"Herz der Höhle", "Zerstöre das Kristallherz - es heilt sich selbst", 0xff3a70},
+	{"Arena", "Besiege 3 Wellen von Höhlenbewohnern", cRedL},
 }
 
 // objective goal values for a level. Goals scale with the field size and the
@@ -175,6 +177,9 @@ func (g *Game) offerDoors() {
 			return R_SHARDS
 		}
 		pool := []int{OBJ_EXIT, OBJ_GOLD, OBJ_PURGE, OBJ_POINTS, OBJ_TIME, OBJ_ORE, OBJ_RUNES, OBJ_CHESTS, OBJ_SURVIVE, OBJ_COMBO, OBJ_ESCAPE, OBJ_RISE, OBJ_DRILL, OBJ_HEART}
+		if next < 4 {
+			pool = pool[:10] // the new goals start from level 4
+		}
 		rand.Shuffle(len(pool), func(a, b int) { pool[a], pool[b] = pool[b], pool[a] })
 		for k := 0; k < 3; k++ {
 			d := Door{obj: pool[k], biome: actBiomes[act][rand.Intn(2)], reward: pickR(), reward2: -1}

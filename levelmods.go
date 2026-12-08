@@ -53,6 +53,9 @@ func (g *Game) decorateDoors(pickR func() int) {
 	if rand.Float64() < 0.1 {
 		g.doors[2] = Door{obj: OBJ_VAULT, biome: g.doors[2].biome, reward: R_SHARDS, reward2: -1}
 	}
+	if next >= 4 && rand.Float64() < 0.08 {
+		g.doors[1] = Door{obj: OBJ_ARENA, biome: g.doors[1].biome, reward: R_RELIC, reward2: -1}
+	}
 	if !g.noMerch && rand.Float64() < 0.08 {
 		g.doors[0] = Door{obj: OBJ_MERCH, biome: g.doors[0].biome, reward: R_SHARDS, reward2: -1}
 	}
@@ -234,7 +237,7 @@ func (g *Game) dropNearPlayer() {
 			}
 			if w.mat[i+w.W] == EMPTY {
 				// crumbles for a moment before it falls - you can see it coming
-				g.crumble = append(g.crumble, crumbleCell{i, 0.8})
+				g.crumble = append(g.crumble, crumbleCell{i, 1.0})
 				return
 			}
 			break

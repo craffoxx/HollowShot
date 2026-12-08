@@ -127,7 +127,7 @@ type Ball struct {
 	// relic bookkeeping
 	bounces, pierce           int
 	sling, firstHit, returned bool
-	portalCD                  float64
+	portalCD, enemyCD         float64
 }
 
 func ballColor(t int, tm float64) uint32 {
@@ -443,6 +443,8 @@ func (g *Game) updateBall(b *Ball, dt float64) {
 		}
 	}
 	b.portalCD -= dt
+	b.enemyCD -= dt
+	g.ballHitEnemies(b)
 	if x, y, ok := g.portalTeleport(b.x, b.y, b.vx, b.vy, &b.portalCD); ok {
 		b.x, b.y = x, y
 	}

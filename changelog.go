@@ -8,6 +8,13 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.13.0-beta", []string{
+		"Höhlenbewohner ab Stufe 3: Fledermäuse stürzen sich auf dich,",
+		"  Steinwürmer fressen sich durch den Fels, Schleime hüpfen und",
+		"  teilen sich bei Treffern. Besiegte Gegner geben Punkte und Splitter.",
+		"Neue Sonder-Tür: Arena - besiege 3 Wellen, Belohnung ist ein Artefakt.",
+		"Die neuen Ziele erscheinen erst ab Stufe 4.",
+	}},
 	{"1.12.0-beta", []string{
 		"Neue Ziele: Flucht (die Höhle stürzt ein, grab dich nach oben),",
 		"  Lavaflut (Lava steigt von unten), Bohrmaschine (räum ihr den Weg",

@@ -1,0 +1,388 @@
+package main
+
+import (
+	"fmt"
+	"math"
+	"math/rand"
+)
+
+// Small enemies between the bosses: bats swoop at you, stone worms eat
+// through the rock, slimes hop along the floor and split when hit.
+
+const (
+	EN_BAT = iota
+	EN_WORM
+	EN_SLIME
+)
+
+var enemyNames = []string{"Fledermaus", "Steinwurm", "Schleim"}
+
+type Enemy struct {
+	kind         int
+	x, y, vx, vy float64
+	hp, max, r   float64
+	t, st, hurtT float64
+	size         int
+	dead         bool
+	seg          [][2]float64
+	ang          float64
+}
+
+// spawnLevelEnemies: a few enemies per level, more in deeper levels
+func (g *Game) spawnLevelEnemies() {
+	g.enemies, g.enemyT = nil, 0
+	d := g.door
+	if d.obj == OBJ_BOSS || d.obj == OBJ_TUTORIAL || d.obj == OBJ_VAULT || g.floor < 3 {
+		return
+	}
+	if d.obj == OBJ_ARENA {
+		g.arenaWave = 0
+		g.nextWave()
+		return
+	}
+	n := minI(g.floor/3, 9)
+	for k := 0; k < n; k++ {
+		g.spawnEnemy(g.pickEnemyKind(), 25)
+	}
+}
+
+func (g *Game) pickEnemyKind() int {
+	switch g.bi {
+	case BI_MOSS, BI_MAGMA:
+		return []int{EN_BAT, EN_WORM, EN_WORM}[rand.Intn(3)]
+	case BI_MUSH, BI_FROST:
+		return []int{EN_BAT, EN_SLIME, EN_SLIME}[rand.Intn(3)]
+	case BI_VOID:
+		return []int{EN_BAT, EN_WORM, EN_SLIME}[rand.Intn(3)]
+	}
+	return []int{EN_BAT, EN_BAT, EN_SLIME}[rand.Intn(3)]
+}
+
+// spawnEnemy places an enemy at least minD cells away from the player
+func (g *Game) spawnEnemy(kind int, minD float64) *Enemy {
+	w := g.w
+	hp := 3 * w.hpMult
+	for tries := 0; tries < 400; tries++ {
+		x, y := 3+rand.Intn(w.W-6), 4+rand.Intn(w.H-8)
+		if math.Hypot(float64(x)-g.lx, float64(y)-g.ly) < minD {
+			continue
+		}
+		m := w.mat[w.idx(x, y)]
+		if (kind == EN_WORM) != (m != EMPTY) || m == BEDROCK || (m != EMPTY && mats[m].special) {
+			continue
+		}
+		e := &Enemy{kind: kind, x: float64(x) + 0.5, y: float64(y) + 0.5, ang: rand.Float64() * 6.283}
+		switch kind {
+		case EN_BAT:
+			e.hp, e.r = hp, 0.9
+		case EN_WORM:
+			e.hp, e.r = hp*4, 0.8
+			for s := 0; s < 6; s++ {
+				e.seg = append(e.seg, [2]float64{e.x, e.y})
+			}
+		case EN_SLIME:
+			e.hp, e.r, e.size = hp*1.6, 1.0, 2
+		}
+		e.max = e.hp
+		g.enemies = append(g.enemies, e)
+		return e
+	}
+	return nil
+}
+
+func (g *Game) updateEnemies(dt float64) {
+	if len(g.enemies) == 0 && g.door.obj != OBJ_ARENA {
+		return
+	}
+	w := g.w
+	// a new enemy now and then (not in the arena, that has waves)
+	if g.door.obj != OBJ_ARENA && g.door.obj != OBJ_BOSS && g.door.obj != OBJ_VAULT && g.floor >= 3 {
+		g.enemyT += dt
+		if g.enemyT > 30 && len(g.enemies) < 12 {
+			g.enemyT = 0
+			g.spawnEnemy(g.pickEnemyKind(), 30)
+		}
+	}
+	free := func(x, y float64) bool {
+		ix, iy := int(x), int(y)
+		return w.in(ix, iy) && w.mat[w.idx(ix, iy)] == EMPTY
+	}
+	alive := g.enemies[:0]
+	for _, e := range g.enemies {
+		if e.dead {
+			continue
+		}
+		e.t += dt
+		e.hurtT -= dt
+		dx, dy := g.lx-e.x, g.ly-e.y
+		dist := math.Hypot(dx, dy)
+		switch e.kind {
+		case EN_BAT:
+			e.st -= dt
+			if dist < 14 && e.st <= 0 {
+				// swoop at the player, then flutter away again
+				sp := 13.0
+				e.vx, e.vy = dx/dist*sp, dy/dist*sp
+				e.st = 1.6 + rand.Float64()
+			} else if e.st < 0.6 {
+				e.ang += (rand.Float64() - 0.5) * 6 * dt
+				e.vx += (math.Cos(e.ang)*5 - e.vx) * 2 * dt
+				e.vy += (math.Sin(e.ang)*4 - e.vy) * 2 * dt
+			}
+			nx, ny := e.x+e.vx*dt, e.y+e.vy*dt
+			if free(nx, e.y) {
+				e.x = nx
+			} else {
+				e.vx, e.ang = -e.vx, math.Pi-e.ang
+			}
+			if free(e.x, ny) {
+				e.y = ny
+			} else {
+				e.vy, e.ang = -e.vy, -e.ang
+			}
+		case EN_WORM:
+			// creeps through the rock, slowly hunting the player
+			e.st += dt
+			if e.st > 0.22 {
+				e.st = 0
+				if dist < 30 {
+					target := math.Atan2(dy, dx)
+					diff := math.Remainder(target-e.ang, 2*math.Pi)
+					e.ang += math.Max(-0.5, math.Min(0.5, diff))
+				}
+				e.ang += (rand.Float64() - 0.5) * 0.6
+				nx, ny := e.x+math.Cos(e.ang), e.y+math.Sin(e.ang)
+				ix, iy := int(nx), int(ny)
+				if !w.in(ix, iy) || ix < 2 || iy < 2 || ix >= w.W-2 || iy >= w.H-2 || w.mat[w.idx(ix, iy)] == BEDROCK || mats[w.mat[w.idx(ix, iy)]].special {
+					e.ang += math.Pi * (0.5 + rand.Float64())
+				} else {
+					i := w.idx(ix, iy)
+					if w.mat[i] != EMPTY {
+						w.mat[i], w.hp[i] = EMPTY, 0
+						g.paint(i)
+						if w.rev[i] != 0 && rand.Float64() < 0.5 {
+							g.burst(nx, ny, 2, mats[STONE].col, cGrey1, 6, 4, 0.3, 2)
+						}
+					}
+					copy(e.seg[1:], e.seg[:len(e.seg)-1])
+					e.seg[0] = [2]float64{e.x, e.y}
+					e.x, e.y = nx, ny
+				}
+			}
+		case EN_SLIME:
+			// hops along the floor towards the player
+			e.vy = math.Min(e.vy+40*dt, 30)
+			onGround := !free(e.x, e.y+e.r+0.1)
+			e.st -= dt
+			if onGround {
+				e.vx *= 0.8
+				if e.st <= 0 {
+					dir := 1.0
+					if dx < 0 {
+						dir = -1
+					}
+					if dist > 30 {
+						dir = []float64{-1, 1}[rand.Intn(2)]
+					}
+					e.vx, e.vy = dir*(6+rand.Float64()*4), -14-rand.Float64()*6
+					e.st = 0.8 + rand.Float64()*0.8
+				}
+			}
+			nx, ny := e.x+e.vx*dt, e.y+e.vy*dt
+			if free(nx, e.y) {
+				e.x = nx
+			} else {
+				e.vx = -e.vx * 0.5
+			}
+			if free(e.x, ny+math.Copysign(e.r*0.6, e.vy)) {
+				e.y = ny
+			} else {
+				e.vy = 0
+			}
+		}
+		// contact damage
+		hitR := e.r + 0.6
+		if e.kind == EN_WORM {
+			for _, s := range e.seg {
+				if math.Hypot(g.lx-s[0], g.ly-s[1]) < 1.2 {
+					hitR = 99
+				}
+			}
+		}
+		if dist < hitR && g.invuln <= 0 {
+			g.hurt([]string{"Eine Fledermaus hat dich gebissen!", "Ein Steinwurm hat dich erwischt!", "Ein Schleim hat dich erwischt!"}[e.kind])
+		}
+		alive = append(alive, e)
+	}
+	g.enemies = alive
+	if g.door.obj == OBJ_ARENA && len(g.enemies) == 0 && !g.objDone {
+		if g.arenaWave >= 3 {
+			g.levelComplete()
+		} else {
+			g.nextWave()
+		}
+	}
+}
+
+// damageEnemy: returns true if the enemy died
+func (g *Game) damageEnemy(e *Enemy, d float64) bool {
+	if e.dead {
+		return false
+	}
+	e.hp -= d
+	e.hurtT = 0.12
+	if e.hp > 0 {
+		return false
+	}
+	e.dead = true
+	pv := 30 * g.mult * (1 + g.mods.points) * g.depthV * g.modValMul()
+	g.score += pv
+	g.totalScore += pv
+	col := []uint32{0x8a5ab0, 0xb08a6a, 0x7ad05a}[e.kind]
+	g.burst(e.x, e.y, 12, cWhite, col, 18, 0, 0.6, 2)
+	if rand.Float64() < 0.25 {
+		g.splitters++
+		g.burst(e.x, e.y, 4, cPink, cWhite, 10, -6, 0.5, 2)
+	}
+	if e.kind == EN_SLIME && e.size > 1 {
+		for k := 0; k < 2; k++ {
+			s := &Enemy{kind: EN_SLIME, x: e.x + float64(k*2-1)*0.6, y: e.y, vx: float64(k*2-1) * 8, vy: -12,
+				hp: e.max * 0.4, max: e.max * 0.4, r: 0.6, size: 1}
+			g.enemies = append(g.enemies, s)
+		}
+	}
+	return true
+}
+
+// ballHitEnemies: balls bounce off enemies and hurt them
+func (g *Game) ballHitEnemies(b *Ball) {
+	if len(g.enemies) == 0 || b.enemyCD > 0 {
+		return
+	}
+	for _, e := range g.enemies {
+		if e.dead {
+			continue
+		}
+		pts := [][2]float64{{e.x, e.y}}
+		if e.kind == EN_WORM {
+			pts = append(pts, e.seg...)
+		}
+		for _, p := range pts {
+			dx, dy := b.x-p[0], b.y-p[1]
+			if d := math.Hypot(dx, dy); d < e.r+0.6 {
+				g.damageEnemy(e, g.bd(b))
+				b.enemyCD = 0.15
+				b.life--
+				if d > 0 {
+					sp := math.Hypot(b.vx, b.vy)
+					b.vx, b.vy = dx/d*sp, dy/d*sp
+				}
+				return
+			}
+		}
+	}
+}
+
+// enemyAreaDamage: explosions and area effects hit enemies too
+func (g *Game) enemyAreaDamage(x, y, r, d float64) {
+	for _, e := range g.enemies {
+		if !e.dead && math.Hypot(e.x-x, e.y-y) < r+e.r {
+			g.damageEnemy(e, d)
+		}
+	}
+}
+
+func (g *Game) nextWave() {
+	g.arenaWave++
+	n := 2 + g.arenaWave*2 + g.floor/5
+	for k := 0; k < n; k++ {
+		kind := []int{EN_BAT, EN_SLIME}[rand.Intn(2)]
+		if g.arenaWave == 3 && k == 0 {
+			kind = EN_WORM
+		}
+		g.spawnEnemy(kind, 12)
+	}
+	g.toast(fmt.Sprintf("Welle %d von 3!", g.arenaWave), cRedL)
+	g.bannerEv, g.bannerEvT = fmt.Sprintf("WELLE %d", g.arenaWave), 1.8
+}
+
+func (g *Game) drawEnemies() {
+	z := g.zoom
+	for _, e := range g.enemies {
+		if e.dead || g.w.rev[g.w.idx(int(e.x), int(e.y))] == 0 && e.kind != EN_WORM {
+			continue
+		}
+		sx, sy := g.w2s(e.x, e.y)
+		flash := e.hurtT > 0
+		switch e.kind {
+		case EN_BAT:
+			r := math.Max(3, 1.0*z)
+			body := uint32(0x6a4a8a)
+			if flash {
+				body = cWhite
+			}
+			flap := math.Sin(e.t*22) * r * 0.7
+			th := int(math.Max(2, z/2))
+			for side := -1.0; side <= 1; side += 2 {
+				// wing: a fan of short strokes from the body to the tip
+				for k := 0.0; k <= 1; k += 0.12 {
+					wx := sx + side*(r*0.5+k*r*1.9)
+					wy := sy - flap*k - r*0.4*k*k
+					h := int(math.Max(1, (1-k)*r*0.9))
+					fillRect(int(wx)-th/2, int(wy), th, h, 0x3a2a50)
+					fillRect(int(wx)-th/2, int(wy), th, 1, 0x8a6ab0)
+				}
+			}
+			fillCircle(sx, sy, r*0.8+1, cBlack)
+			fillCircle(sx, sy, r*0.8, body)
+			// ears and eyes
+			fillRect(int(sx-r*0.55), int(sy-r*1.05), int(math.Max(1, r*0.3)), int(math.Max(1, r*0.4)), body)
+			fillRect(int(sx+r*0.25), int(sy-r*1.05), int(math.Max(1, r*0.3)), int(math.Max(1, r*0.4)), body)
+			fillRect(int(sx-r*0.4), int(sy-r*0.2), maxi(1, th/2+1), maxi(1, th/2+1), cRedL)
+			fillRect(int(sx+r*0.2), int(sy-r*0.2), maxi(1, th/2+1), maxi(1, th/2+1), cRedL)
+		case EN_WORM:
+			for k := len(e.seg) - 1; k >= 0; k-- {
+				s := e.seg[k]
+				if g.w.rev[g.w.idx(int(s[0]), int(s[1]))] == 0 {
+					continue
+				}
+				px, py := g.w2s(s[0], s[1])
+				rr := math.Max(1.5, (0.75-float64(k)*0.05)*z)
+				c := uint32(0xb08a6a)
+				if k%2 == 1 {
+					c = 0x8a6a4a
+				}
+				if flash {
+					c = cWhite
+				}
+				fillCircle(px, py, rr+1, cBlack)
+				fillCircle(px, py, rr, c)
+			}
+			if g.w.rev[g.w.idx(int(e.x), int(e.y))] != 0 {
+				r := math.Max(2, 0.85*z)
+				c := uint32(0xd8a080)
+				if flash {
+					c = cWhite
+				}
+				fillCircle(sx, sy, r+1, cBlack)
+				fillCircle(sx, sy, r, c)
+				pset(int(sx+math.Cos(e.ang)*r*0.5), int(sy+math.Sin(e.ang)*r*0.5), cBlack)
+			}
+		case EN_SLIME:
+			r := math.Max(2, e.r*z)
+			sq := 1 + 0.2*math.Sin(e.t*8)
+			c := uint32(0x6ad04a)
+			if flash {
+				c = cWhite
+			}
+			fillEllipse(sx, sy+r*0.2, r*sq+1, r/sq+1, cBlack)
+			fillEllipse(sx, sy+r*0.2, r*sq, r/sq, c)
+			fillEllipse(sx-r*0.3, sy-r*0.1, r*0.25, r*0.2, 0xc0ffa0)
+			pset(int(sx-r*0.25), int(sy+r*0.1), cBlack)
+			pset(int(sx+r*0.25), int(sy+r*0.1), cBlack)
+		}
+		if e.hp < e.max {
+			segBar(int(sx-z), int(sy-e.r*z-5), int(2*z), 1, e.hp/e.max, cRedL, 0)
+		}
+	}
+}

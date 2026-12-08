@@ -114,6 +114,7 @@ func (g *Game) areaDmg(x, y, r, d float64) {
 		}
 	}
 	g.bossAreaDamage(x, y, r, d*1.5)
+	g.enemyAreaDamage(x, y, r, d)
 }
 
 // lineDmg damages along a ray; stops at bedrock, the world edge or a boss

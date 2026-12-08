@@ -355,6 +355,7 @@ func (g *Game) renderPlay() {
 	for _, b := range g.balls {
 		g.drawBall(b)
 	}
+	g.drawEnemies()
 	// objective pointer
 	if tx, ty, ok := g.target(); ok {
 		gsx, gsy := g.w2s(tx, ty)

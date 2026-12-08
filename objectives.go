@@ -77,7 +77,7 @@ func (g *Game) goal2Tick(dt float64) {
 	switch g.door.obj {
 	case OBJ_ESCAPE:
 		g.modT += dt
-		if g.modT > 2.0 {
+		if g.modT > 3.0 {
 			g.modT = 0
 			g.dropNearPlayer()
 		}
@@ -205,6 +205,8 @@ func (g *Game) goal2Progress() (float64, string, bool) {
 			s += "  ·  BLOCKIERT!"
 		}
 		return g.drillY / g.objNeed, s, true
+	case OBJ_ARENA:
+		return float64(g.arenaWave-1) / 3, fmt.Sprintf("Welle %d / 3  ·  noch %d Gegner", g.arenaWave, len(g.enemies)), true
 	case OBJ_HEART:
 		left := g.heartLeft()
 		return 1 - float64(left)/math.Max(1, g.objNeed), fmt.Sprintf("Herz %d / %.0f zerstört", int(g.objNeed)-left, g.objNeed), true
@@ -247,6 +249,17 @@ func (g *Game) goal2Target() (float64, float64, bool) {
 		return g.drillX + 0.5, g.drillY + 3, true
 	case OBJ_HEART:
 		return float64(w.hx) + 0.5, float64(w.hy) + 0.5, true
+	case OBJ_ARENA:
+		var best *Enemy
+		bd := 1e9
+		for _, e := range g.enemies {
+			if d := math.Hypot(e.x-g.lx, e.y-g.ly); !e.dead && d < bd {
+				best, bd = e, d
+			}
+		}
+		if best != nil {
+			return best.x, best.y, true
+		}
 	}
 	return 0, 0, false
 }

@@ -175,6 +175,9 @@ type Game struct {
 	drillStuck        bool
 	heartT            float64
 	crumble           []crumbleCell
+	enemies           []*Enemy
+	enemyT            float64
+	arenaWave         int
 	noRunSave         bool
 	slingNow          bool
 	pendShots         []pendShot
@@ -322,7 +325,7 @@ func (g *Game) loadLevel() {
 	d := g.door
 	g.bi = d.biome
 	lvl := g.floor
-	if d.obj == OBJ_BOSS {
+	if d.obj == OBJ_BOSS || d.obj == OBJ_ARENA {
 		g.w = genArena(g.bi, lvl)
 	} else if d.obj == OBJ_TUTORIAL {
 		g.w = genTutorial()
@@ -399,6 +402,10 @@ func (g *Game) loadLevel() {
 	g.goal2Start()
 	g.relicLevelStart()
 	g.levelModStart()
+	g.spawnLevelEnemies()
+	if d.obj == OBJ_ARENA {
+		g.corrStart = 1e9
+	}
 }
 
 func (g *Game) artCards(n, minRar int) []Card {
@@ -777,6 +784,7 @@ func (g *Game) explode(x, y, r, d float64, c uint32) {
 		}
 	}
 	g.bossAreaDamage(x, y, r+1, d*2)
+	g.enemyAreaDamage(x, y, r+1, d*2)
 	g.projAreaClear(x, y, r+1)
 	g.ringFx(x, y, r, c, 0)
 	g.burst(x, y, 10, cYellow, cRedL, r*9, 10, 0.45, 3)
@@ -1187,6 +1195,7 @@ func (g *Game) updatePlay(dt float64) {
 			g.levelModTick(dt)
 		}
 		g.bannerEvT -= dt
+		g.updateEnemies(dt)
 	}
 	g.banner -= dt
 	for k := range g.bonus {
