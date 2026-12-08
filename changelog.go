@@ -8,6 +8,15 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.8.0-beta", []string{
+		"Lebendige Biome - jedes spielt sich jetzt anders:",
+		"  Moosgruft: Moos wächst in deine Gänge nach und bildet Blüten.",
+		"  Kristallminen: Kristalle lenken Kugeln ab und beschleunigen sie.",
+		"  Pilzdickicht: Sprungpilze schleudern Kugeln, Pilzfleisch platzt.",
+		"  Frosttiefe: Kugeln rutschen über Eis, Eiszapfen fallen herunter.",
+		"  Magmakern: Lava fließt in Gänge - Kugeln lassen sie erstarren.",
+		"  Die Leere: Die Schwerkraft kippt alle paar Sekunden.",
+	}},
 	{"1.7.0-beta", []string{
 		"Pixelgruft heißt jetzt HOLLOWSHOT!",
 		"Neues Programm-Icon: eine Höhle mit abprallender Kugel.",

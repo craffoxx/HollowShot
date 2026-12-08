@@ -440,6 +440,10 @@ func (g *Game) updateBall(b *Ball, dt float64) {
 			return
 		}
 	}
+	if gx, gy := g.voidGrav(); g.door.obj != OBJ_BOSS && (gx != 0 || gy != 0) {
+		b.vx += gx * 16 * dt
+		b.vy += gy * 16 * dt
+	}
 	sp := math.Hypot(b.vx, b.vy)
 	b.spin += sp * dt * 0.9
 	steps := int(math.Ceil(sp * dt / 0.45))
@@ -604,6 +608,7 @@ func (g *Game) ballHit(b *Ball, ci int) bool {
 		d *= g.newHitMul(b, ci)
 	}
 	d *= g.relicHitMul(b, ci)
+	d *= g.biomeBallHit(b, ci)
 	if g.relicPierce(b) {
 		g.damage(ci, d*1.5)
 		return true

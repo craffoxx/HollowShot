@@ -348,6 +348,7 @@ func (g *Game) renderPlay() {
 	}
 	g.drawPlayer(lsx, lsy)
 	// balls
+	g.drawFalls()
 	for _, b := range g.balls {
 		g.drawBall(b)
 	}
@@ -814,17 +815,28 @@ func (g *Game) renderHUD() {
 			}
 			t3 = fmt.Sprintf("Feld %dx%d  ·  %s Pixel  ·  Pixelwert x", g.w.W, g.w.H, fmtNum(float64(g.levelPixels()))) + pv
 		}
-		bw := maxi(maxi(textW(t1, 3), textW(t2, 1)), textW(t3, 1)) + 40
+		t4 := ""
+		if g.door.obj != OBJ_BOSS && g.door.obj != OBJ_TUTORIAL && g.bi < len(biomeRule) {
+			t4 = biomes[g.bi].name + ": " + biomeRule[g.bi]
+		}
+		bw := maxi(maxi(maxi(textW(t1, 3), textW(t2, 1)), textW(t3, 1)), textW(t4, 1)) + 40
 		bby := fbH/2 - 60
 		bh := 52
 		if t3 != "" {
 			bh = 63
+		}
+		if t4 != "" {
+			bh += 11
 		}
 		boxT(fbW/2-bw/2, bby, bw, bh, oi.name, oi.col)
 		drawTextC(fbW/2, bby+12, t1, cWhite, 3)
 		drawTextC(fbW/2, bby+38, t2, oi.col, 1)
 		if t3 != "" {
 			drawTextC(fbW/2, bby+49, t3, cGrey3, 1)
+			bby += 11
+		}
+		if t4 != "" {
+			drawTextC(fbW/2, bby+49, t4, biomes[g.bi].accent, 1)
 			bby += 11
 		}
 		if g.floor == 2 && g.set.Hints {

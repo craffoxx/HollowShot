@@ -355,6 +355,81 @@ func main() {
 		fmt.Println("mixer ok, voices", len(voices), "near-clip samples", clip)
 		return
 	}
+	if os.Getenv("BIOMETEST") != "" {
+		resizeFB(640, 380)
+		for bi := 0; bi < len(biomes); bi++ {
+			rand.Seed(int64(100 + bi))
+			g := newGame()
+			g.meta.TutDone, g.meta.Runs = true, 5
+			g.newRun()
+			g.floor = 6
+			g.door = Door{obj: OBJ_TIME, biome: bi, reward: R_SHARDS, reward2: -1}
+			g.loadLevel()
+			g.st = ST_PLAY
+			count := func(m uint8) int {
+				n := 0
+				for _, x := range g.w.mat {
+					if x == m {
+						n++
+					}
+				}
+				return n
+			}
+			c0 := [4]int{count(MOSS) + count(BLOOM), count(BUMPER), count(ICICLE), count(LAVA)}
+			if bi == BI_MAGMA {
+				w := g.w
+				sumY := func() int {
+					n := 0
+					for i, m := range w.mat {
+						if m == LAVA {
+							n += i / w.W
+						}
+					}
+					return n
+				}
+				for i, m := range w.mat {
+					if m == LAVA && w.mat[i+w.W] != LAVA {
+						x, y := i%w.W, i/w.W
+						for k := 1; k < 12 && y+k < w.H-1; k++ {
+							for dx := -1; dx <= 1; dx++ {
+								w.set(x+dx, y+k, EMPTY)
+							}
+						}
+						break
+					}
+				}
+				y0 := sumY()
+				for f := 0; f < 120; f++ {
+					g.biomeTick(1.0 / 60)
+				}
+				fmt.Println("  lava fließt:", sumY()-y0, "Zeilen nach unten")
+			}
+			t0 := time.Now()
+			maxFalls := 0
+			for f := 0; f < 60*25 && g.st == ST_PLAY; f++ {
+				g.hearts = g.maxHearts
+				if f%25 == 0 {
+					g.fireAt(float64(f)*0.53, 1)
+					g.fireCD = 0
+				}
+				g.update(1.0 / 60)
+				if len(g.falls) > maxFalls {
+					maxFalls = len(g.falls)
+				}
+				if f == 60*12 {
+					g.zoom = 3
+					g.camX, g.camY = g.lx, g.ly+20
+					g.render()
+					shot(fmt.Sprintf("/tmp/bio%d.png", bi))
+				}
+			}
+			fmt.Println("  status", g.st, "zeit", g.time, "dug", len(g.dug))
+			c1 := [4]int{count(MOSS) + count(BLOOM), count(BUMPER), count(ICICLE), count(LAVA)}
+			fmt.Printf("%-14s moos %d->%d bumper %d icicle %d->%d lava %d->%d falls(max) %d grav %d mined %d %.1fs\n",
+				biomes[bi].name, c0[0], c1[0], c0[1], c0[2], c1[2], c0[3], c1[3], maxFalls, g.gravDir, g.mined, time.Since(t0).Seconds())
+		}
+		return
+	}
 	if os.Getenv("CAMPAIGN") != "" {
 		campaignMain()
 		return

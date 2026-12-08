@@ -29,6 +29,10 @@ const (
 	NEST
 	BONUS
 	SHARD
+	BLOOM
+	BUMPER
+	ICICLE
+	LAVA
 	NMAT
 )
 
@@ -66,6 +70,10 @@ var mats = [NMAT]MatDef{
 	NEST:      {"Fäulnisnest", 30, 30, rgb(200, 60, 180), 0, true, false},
 	BONUS:     {"Bonuspixel", 6, 20, rgb(255, 255, 255), 0, true, false},
 	SHARD:     {"Splitter", 4, 2, rgb(255, 120, 220), 0, true, false},
+	BLOOM:     {"Moosblüte", 1, 25, rgb(255, 150, 200), 0.3, false, true},
+	BUMPER:    {"Sprungpilz", 0, 0, rgb(255, 90, 160), 0, true, false},
+	ICICLE:    {"Eiszapfen", 2, 2, rgb(200, 240, 255), 0, false, true},
+	LAVA:      {"Lava", 0, 0, rgb(255, 110, 30), 0, false, false},
 }
 
 type Spec struct {
@@ -387,6 +395,7 @@ func genWorld(bi, lvl, W, H, obj int, elite bool) *World {
 	for i := 0; i < n; i++ {
 		w.hp[i] = float32(mats[w.mat[i]].hp * w.hpMult)
 	}
+	decorateBiome(w, bi)
 	return w
 }
 
@@ -469,6 +478,10 @@ var matTex = [NMAT][3]uint32{
 	NEST:      tri(0xffa0f0, 0xd040c0, 0x5a1050),
 	BONUS:     tri(0xffffff, 0xffd84a, 0xff6a2a),
 	SHARD:     tri(0xffd0f4, 0xe060c8, 0x7a2a8a),
+	BLOOM:     tri(0xffe0f0, 0xff90c8, 0x5aa83c),
+	BUMPER:    tri(0xffb0d8, 0xff4aa0, 0x8a1a5a),
+	ICICLE:    tri(0xffffff, 0xc8f0ff, 0x7ab8d8),
+	LAVA:      tri(0xffe060, 0xff7a20, 0xc0300c),
 }
 
 // 4x4 cell patterns: 0 base, 1 light, 2 dark
@@ -484,4 +497,4 @@ var patterns = [][4]string{
 }
 
 var matPat = [NMAT]int{BEDROCK: 2, DIRT: 1, STONE: 3, HARD: 2, ORE: 5, CRYSTAL: 4, WOOD: 6, MUSH: 1, ICE: 4, MAGMA: 2,
-	OBSID: 4, CORRUPT: 7, UPGRADE: 5, CHEST: 6, CHESTCORE: 5, GOLDEN: 4, CURSE: 7, MOSS: 1, BONE: 3, NEST: 7, BONUS: 4, SHARD: 4}
+	OBSID: 4, CORRUPT: 7, UPGRADE: 5, CHEST: 6, CHESTCORE: 5, GOLDEN: 4, CURSE: 7, MOSS: 1, BONE: 3, NEST: 7, BONUS: 4, SHARD: 4, BLOOM: 5, BUMPER: 5, ICICLE: 4, LAVA: 7}

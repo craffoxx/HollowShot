@@ -155,6 +155,10 @@ type Game struct {
 	forgeCat          int
 	pixCount          int
 	pixCountW         *World
+	falls             []fallObj
+	bioT, gravT       float64
+	gravDir           int
+	dug               []int
 	noRunSave         bool
 	slingNow          bool
 	pendShots         []pendShot
@@ -323,6 +327,7 @@ func (g *Game) loadLevel() {
 	}
 	w := g.w
 	g.balls, g.parts, g.lines, g.rings, g.projs, g.hazards = nil, nil, nil, nil, nil, nil
+	g.falls, g.gravDir, g.gravT, g.bioT, g.dug = nil, 0, 10, 0, nil
 	g.pendD, g.pendX = nil, nil
 	g.boss = nil
 	g.objDone = false
@@ -576,7 +581,11 @@ func (g *Game) damage(i int, amt float64) {
 		return
 	}
 	m := w.mat[i]
-	if m == EMPTY || m == BEDROCK {
+	if m == EMPTY || m == BEDROCK || m == BUMPER {
+		return
+	}
+	if m == LAVA {
+		g.coolLava(i)
 		return
 	}
 	if m == GOLDEN {
@@ -639,6 +648,7 @@ func (g *Game) destroy(i int) {
 	g.reveal(x, y, g.mods.sight)
 	g.paint(i)
 	g.relicDestroy(i, int(m), wasPoisoned)
+	g.biomeDestroy(i, m)
 	playSoundV(sndBreak, 0.5, 0.8+rand.Float64()*0.5)
 	if len(g.parts) < 1400 && rand.Float64() < 0.4*partMul(g) {
 		a := rand.Float64() * 6.283
@@ -1148,6 +1158,9 @@ func (g *Game) updatePlay(dt float64) {
 	g.recoil -= dt
 	if g.st == ST_PLAY {
 		g.relicTick(dt)
+		if g.door.obj != OBJ_BOSS {
+			g.biomeTick(dt)
+		}
 	}
 	g.banner -= dt
 	for k := range g.bonus {
