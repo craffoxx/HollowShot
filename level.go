@@ -20,6 +20,8 @@ const (
 	OBJ_SURVIVE
 	OBJ_COMBO
 	OBJ_TUTORIAL
+	OBJ_VAULT
+	OBJ_MERCH
 	NOBJ
 )
 
@@ -39,6 +41,8 @@ var objInfo = [NOBJ]struct {
 	{"Belagerung", "Überlebe die Fäulnis", cPurple},
 	{"Kettenmeister", "Halte die Kombo 2 Sekunden - vor Ablauf der Zeit (viel Zerstörung am Stück)", 0x9fe4ff},
 	{"Tutorial", "Folge den Anweisungen", cYellow},
+	{"Schatzkammer", "40 s plündern, ohne Ziel und ohne Fäulnis", cMustard},
+	{"Versteckter Händler", "Ein Händlerbesuch - die Ebene wird übersprungen", cPink},
 }
 
 // objective goal values for a level. Goals scale with the field size and the
@@ -136,6 +140,7 @@ type Door struct {
 	obj, biome      int
 	reward, reward2 int
 	elite           bool
+	mod             int
 }
 
 var actBiomes = [4][2]int{{0, 2}, {1, 3}, {4, 3}, {5, 4}}
@@ -147,7 +152,7 @@ func (g *Game) offerDoors() {
 	g.doors = nil
 	if next%5 == 0 {
 		g.bossKind = g.pickBoss(next)
-		g.doors = []Door{{OBJ_BOSS, bossBiome[act], R_HEAL, -1, false}}
+		g.doors = []Door{{OBJ_BOSS, bossBiome[act], R_HEAL, -1, false, 0}}
 	} else {
 		used := map[int]bool{}
 		pickR := func() int {
@@ -171,6 +176,7 @@ func (g *Game) offerDoors() {
 			}
 			g.doors = append(g.doors, d)
 		}
+		g.decorateDoors(pickR)
 	}
 	g.st = ST_DOORS
 	g.lockInput()
@@ -189,6 +195,12 @@ func (g *Game) afterLevel() {
 
 func (g *Game) pickDoor(k int) {
 	if k < 0 || k >= len(g.doors) {
+		return
+	}
+	if g.doors[k].obj == OBJ_MERCH {
+		g.noMerch = true
+		playSound(sndPick)
+		g.openShop(g.offerDoors)
 		return
 	}
 	g.door = g.doors[k]
@@ -308,6 +320,8 @@ func (g *Game) objProgress() (float64, string) {
 		return math.Min(1, g.mult/need) * (0.5 + 0.5*g.comboHold/comboHoldNeed), fmt.Sprintf("x%.1f / x%.1f · %.1fs halten · %ds", g.mult, need, math.Max(0, comboHoldNeed-g.comboHold), int(math.Max(0, g.objTime)))
 	case OBJ_GOLD:
 		return 1 - g.goldHP/g.goldMax, "Goldader knacken"
+	case OBJ_VAULT:
+		return 1 - g.objTime/40, fmt.Sprintf("Plündern! noch %ds", int(math.Max(0, g.objTime)))
 	case OBJ_TUTORIAL:
 		if g.tut != nil {
 			return float64(g.tut.step) / float64(len(tutSteps)-1), fmt.Sprintf("Schritt %d / %d", g.tut.step+1, len(tutSteps))
@@ -331,6 +345,11 @@ func (g *Game) checkObjective(dt float64) {
 	switch g.door.obj {
 	case OBJ_POINTS:
 		if g.score >= g.objNeed {
+			g.levelComplete()
+		}
+	case OBJ_VAULT:
+		g.objTime -= dt
+		if g.objTime <= 0 {
 			g.levelComplete()
 		}
 	case OBJ_TIME:

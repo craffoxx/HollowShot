@@ -163,6 +163,12 @@ type Game struct {
 	fossilT           float64
 	fossilDone        bool
 	fossilBroken      bool
+	evT, evGold       float64
+	evQuake, modT     float64
+	evKind            int
+	noMerch           bool
+	bannerEv          string
+	bannerEvT         float64
 	noRunSave         bool
 	slingNow          bool
 	pendShots         []pendShot
@@ -384,6 +390,7 @@ func (g *Game) loadLevel() {
 		g.pendBonus = -1
 	}
 	g.relicLevelStart()
+	g.levelModStart()
 }
 
 func (g *Game) artCards(n, minRar int) []Card {
@@ -1166,7 +1173,9 @@ func (g *Game) updatePlay(dt float64) {
 		g.relicTick(dt)
 		if g.door.obj != OBJ_BOSS {
 			g.biomeTick(dt)
+			g.levelModTick(dt)
 		}
+		g.bannerEvT -= dt
 	}
 	g.banner -= dt
 	for k := range g.bonus {
@@ -1350,7 +1359,7 @@ func (g *Game) updatePlay(dt float64) {
 			g.corrCompT = 0.25
 			g.compactCorr()
 		}
-		rate := 3.2 * math.Pow(1.09, math.Min(float64(g.floor-1), 24)) * (1 + 0.03*math.Max(0, float64(g.floor-25))) * (1 + (g.time-g.corrStart)/90) * (1 + math.Sqrt(float64(g.corrN))/4) * g.mods.corr * biomes[g.bi].corr * emult
+		rate := 3.2 * math.Pow(1.09, math.Min(float64(g.floor-1), 24)) * (1 + 0.03*math.Max(0, float64(g.floor-25))) * (1 + (g.time-g.corrStart)/90) * (1 + math.Sqrt(float64(g.corrN))/4) * g.mods.corr * biomes[g.bi].corr * emult * g.modCorrMul()
 		if g.door.obj == OBJ_PURGE {
 			rate *= 0.45
 		}

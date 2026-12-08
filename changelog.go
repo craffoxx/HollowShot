@@ -8,6 +8,14 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.11.0-beta", []string{
+		"Tür-Modifikatoren: Finsternis, Instabil, Goldrausch oder Hast -",
+		"  härter, dafür gibt es eine zweite Belohnung.",
+		"Sonder-Türen: Schatzkammer (40 s plündern) und Versteckter Händler.",
+		"Ereignisse mitten in der Ebene: Erdbeben, Kristallregen,",
+		"  Goldrausch (doppelte Punkte) und Fäulnisflut.",
+		"Fix: Die Dunkelheit-Fähigkeit der Bosse wird jetzt richtig angezeigt.",
+	}},
 	{"1.10.0-beta", []string{
 		"Neue Ebenen-Formen: Tiefer Schacht, Säulenhalle, Labyrinth,",
 		"  Schwebende Inseln und Klüfte (steht im Banner beim Levelstart).",

@@ -254,8 +254,26 @@ func (g *Game) updateFalls(dt float64) {
 		ny := f.y + f.vy*dt
 		ix, iy := int(f.x), int(ny)
 		hit := !w.in(ix, iy) || w.mat[w.idx(ix, iy)] != EMPTY
+		if f.m == CRYSTAL {
+			// crystal rain: lands as a crystal pixel, harmless
+			if hit {
+				if j := w.idx(int(f.x), int(f.y)); w.in(int(f.x), int(f.y)) && w.mat[j] == EMPTY {
+					w.set(int(f.x), int(f.y), CRYSTAL)
+					g.paint(j)
+				}
+				g.burst(f.x, f.y, 4, cWhite, 0x9fe4ff, 10, 0, 0.3, 2)
+				continue
+			}
+			f.y = ny
+			keep = append(keep, f)
+			continue
+		}
 		if math.Abs(f.x-g.lx) < plHalfW+0.5 && math.Abs(ny-g.ly) < plHalfH+0.5 {
-			g.hurt("Ein Eiszapfen hat dich aufgespießt!")
+			msg := "Ein Felsbrocken hat dich getroffen!"
+			if f.m == ICICLE {
+				msg = "Ein Eiszapfen hat dich aufgespießt!"
+			}
+			g.hurt(msg)
 			hit = true
 		}
 		if hit {
@@ -274,6 +292,14 @@ func (g *Game) drawFalls() {
 	z := g.zoom
 	for _, f := range g.falls {
 		sx, sy := g.w2s(f.x, f.y)
+		if f.m != ICICLE {
+			s := math.Max(2, z)
+			c := g.w.tex[f.m]
+			fillRect(int(sx-s/2)-1, int(sy-s/2)-1, int(s)+2, int(s)+2, cBlack)
+			fillRect(int(sx-s/2), int(sy-s/2), int(s), int(s), c[1])
+			fillRect(int(sx-s/2), int(sy-s/2), int(s), int(math.Max(1, s/3)), c[0])
+			continue
+		}
 		h := math.Max(2, z*1.6)
 		fillRect(int(sx-z*0.35), int(sy-h/2), int(math.Max(1, z*0.7)), int(h), 0xe0f8ff)
 		fillRect(int(sx-z*0.15), int(sy+h/2), int(math.Max(1, z*0.3)), int(math.Max(1, z*0.4)), 0x9fd4ea)

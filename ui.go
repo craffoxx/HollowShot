@@ -374,6 +374,7 @@ func (g *Game) renderPlay() {
 			drawSprite(int(ex)-7, int(ey)-7+bob, sprArrow, 2, rot)
 		}
 	}
+	g.drawDarkness()
 	if g.hurtFlash > 0 && int(g.time*20)%2 == 0 {
 		rectLine(0, 0, fbW, fbH, cRedL)
 		rectLine(1, 1, fbW-2, fbH-2, cRedL)
@@ -550,7 +551,6 @@ func (g *Game) drawPortal(sx, sy float64) {
 	if rand.Float64() < 0.3 && len(g.parts) < 1500 {
 		g.parts = append(g.parts, Part{float64(g.w.ex) + 0.5 + (rand.Float64()-0.5)*4, float64(g.w.ey) + 3, 0, -6, 0.8, 0.8, -2, 2, cWhite, cTeal})
 	}
-	g.drawDarkness()
 }
 
 func (g *Game) renderHUD() {
@@ -732,6 +732,17 @@ func (g *Game) renderHUD() {
 			drawText(8, by+4, fmt.Sprintf("Fäulnis: %d", g.corrN), cPink, 1)
 		}
 		by += 11
+	}
+	if m := g.door.mod; m > 0 {
+		drawText(8, by+4, modInfo[m].name, modInfo[m].col, 1)
+		by += 11
+	}
+	if g.evGold > 0 {
+		drawText(8, by+4, fmt.Sprintf("Goldrausch: %.0fs", g.evGold), cYellow, 1)
+		by += 11
+	}
+	if g.bannerEvT > 0 {
+		drawTextC(fbW/2, 120, g.bannerEv, cWhite, 3)
 	}
 	if n := g.negCache; n > 0 {
 		drawSprite(8, by+3, sprSkull, 1, 0)
@@ -935,13 +946,13 @@ func boolI(b bool) int {
 // ---------------- path choice ----------------
 func (g *Game) doorRects() [][4]int {
 	n := len(g.doors)
-	cw, ch := 150, 190
+	cw, ch := 150, 222
 	gap := 16
 	for cw*n+gap*(n-1) > fbW-20 {
 		cw -= 10
 	}
 	x0 := fbW/2 - (cw*n+gap*(n-1))/2
-	y0 := fbH/2 - ch/2 + 18
+	y0 := fbH/2 - ch/2 + 24
 	var r [][4]int
 	for k := 0; k < n; k++ {
 		r = append(r, [4]int{x0 + k*(cw+gap), y0, cw, ch})
@@ -1030,6 +1041,9 @@ func (g *Game) renderDoors() {
 		fillRect(x+6, ty+46, cw-12, 1, cGrey1)
 		drawTextC(x+cw/2, ty+52, "Belohnung", cGrey2, 1)
 		ri := rewardInfo[d.reward]
+		if d.obj == OBJ_MERCH {
+			ri.name, ri.desc, ri.col = "Händlerbesuch", "Kaufen, verkaufen, neu würfeln", cPink
+		}
 		drawTextC(x+cw/2, ty+63, ri.name, ri.col, 1)
 		for li, l := range wrap(ri.desc, cw-12, 1) {
 			drawTextC(x+cw/2, ty+74+li*9, l, cGrey3, 1)
@@ -1043,6 +1057,12 @@ func (g *Game) renderDoors() {
 			rectLine(x+cw-39, y+5, 36, 13, cBlack)
 			drawTextC(x+cw-21, y+8, "ELITE", cWhite, 1)
 		}
+		drawDoorMod(x, y, cw, d.mod)
+		if d.mod > 0 {
+			for li, l := range wrap(modInfo[d.mod].desc, cw-12, 1) {
+				drawTextC(x+cw/2, ty+105+li*9, l, modInfo[d.mod].col, 1)
+			}
+		}
 		drawTextC(x+cw/2, y+ch-12, fmt.Sprintf("[%d]", k+1), cGrey2, 1)
 		if hov && in.lPress {
 			g.pickDoor(k)
@@ -1050,7 +1070,7 @@ func (g *Game) renderDoors() {
 		}
 	}
 	if len(g.doors) > 1 {
-		drawTextC(fbW/2, fbH-16, "Elite-Ebenen sind härter, geben aber zwei Belohnungen", cGrey3, 1)
+		drawTextC(fbW/2, fbH-16, "Elite-Ebenen und Modifikatoren sind härter, geben aber zwei Belohnungen", cGrey3, 1)
 	}
 }
 

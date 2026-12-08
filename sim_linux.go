@@ -355,6 +355,46 @@ func main() {
 		fmt.Println("mixer ok, voices", len(voices), "near-clip samples", clip)
 		return
 	}
+	if os.Getenv("DOORTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.TutDone, g.meta.Runs, g.meta.SeenVer = true, 5, gameVersion
+		g.newRun()
+		g.floor = 6
+		g.offerDoors()
+		g.doors[0] = Door{obj: OBJ_MERCH, biome: 1, reward: R_SHARDS, reward2: -1}
+		g.doors[1].mod, g.doors[1].reward2, g.doors[1].elite = MOD_GOLD, R_DMG, false
+		g.doors[2] = Door{obj: OBJ_VAULT, biome: 3, reward: R_SHARDS, reward2: -1}
+		g.lockUntil = 0
+		g.render()
+		shot("/tmp/doors.png")
+		for _, dd := range []Door{{obj: OBJ_VAULT, biome: 1, reward: R_SHARDS, reward2: -1}, {obj: OBJ_EXIT, biome: 0, reward: R_SHARDS, reward2: -1, mod: MOD_DARK}} {
+			g.door = dd
+			g.floor++
+			g.loadLevel()
+			g.st = ST_PLAY
+			for f := 0; f < 300; f++ {
+				g.hearts = g.maxHearts
+				g.update(1.0 / 60)
+			}
+			g.banner = 0
+			g.render()
+			shot(fmt.Sprintf("/tmp/door_%d.png", dd.obj))
+			fmt.Println(objInfo[dd.obj].name, "mod", dd.mod, "st", g.st, "objTime", g.objTime)
+		}
+		for k := 0; k < 4; k++ {
+			g.door = Door{obj: OBJ_EXIT, biome: k, reward: R_SHARDS, reward2: -1}
+			g.loadLevel()
+			g.st = ST_PLAY
+			g.startEvent(k)
+			for f := 0; f < 240; f++ {
+				g.hearts = g.maxHearts
+				g.update(1.0 / 60)
+			}
+			fmt.Println("Ereignis", eventNames[k], "falls", len(g.falls), "gold", g.evGold, "corr", g.corrN)
+		}
+		return
+	}
 	if os.Getenv("SHAPETEST") != "" {
 		resizeFB(640, 380)
 		for sh := 0; sh < len(shapeNames); sh++ {

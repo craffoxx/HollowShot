@@ -14,7 +14,7 @@ import (
 // newest release; if its tag is newer than gameVersion the title screen
 // offers the update, downloads the new exe next to the old one and swaps it.
 const (
-	gameVersion = "1.10.0-beta"
+	gameVersion = "1.11.0-beta"
 	updRepo     = "craffoxx/Pixelgruft" // "owner/repo" - empty = updates disabled
 )
 

@@ -432,6 +432,7 @@ func (g *Game) updateBall(b *Ball, dt float64) {
 	if g.rel(R_WUERFELBECHER) && g.rs.dice == 2 {
 		g.valMul *= 1.2
 	}
+	g.valMul *= g.modValMul()
 	defer func() { g.valMul, g.critAdd = 1, 0 }()
 	g.traitTick(b, dt)
 	g.ballTick(b, dt)

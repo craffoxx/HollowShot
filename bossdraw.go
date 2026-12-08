@@ -563,10 +563,16 @@ func (g *Game) decoFront(b *Boss, sx, sy, r float64, col, col2 uint32) {
 // and the balls fades to black
 func (g *Game) drawDarkness() {
 	b := g.boss
-	if b == nil || b.dead || b.darkT <= 0 {
+	f := 0.0
+	if b != nil && !b.dead && b.darkT > 0 {
+		f = math.Min(1, math.Min(b.darkT, 5.5-b.darkT)*2)
+	}
+	if g.door.mod == MOD_DARK && g.st == ST_PLAY {
+		f = math.Max(f, 0.93)
+	}
+	if f <= 0 {
 		return
 	}
-	f := math.Min(1, math.Min(b.darkT, 5.5-b.darkT)*2)
 	lx, ly := g.w2s(g.lx, g.ly)
 	type light struct{ x, y, r2 float64 }
 	lights := []light{{lx, ly, 64 * 64}}
