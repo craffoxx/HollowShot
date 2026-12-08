@@ -15,9 +15,13 @@ import (
 // Online leaderboard (dreamlo.com, free tier: top 25, plain http).
 // Score = total points of a run, "seconds" field = reached stage.
 const (
-	dlPrivate = "2X_eziDTGUiQn59-YuRmXgY6FdaLctQUewaJTqxMZLFw"
-	dlPublic  = "6b1181f28f40bba05085a0c7"
-	dlBase    = "http://dreamlo.com/lb/"
+	dlBase = "http://dreamlo.com/lb/"
+)
+
+// two boards: 0 = runs up to stage 20, 1 = endless mode
+var (
+	dlPrivate = [2]string{"2X_eziDTGUiQn59-YuRmXgY6FdaLctQUewaJTqxMZLFw", "jLt5aRfetEW5S1GvEzBAWwCOVveznfYUWSbsjqQ2CX5Q"}
+	dlPublic  = [2]string{"6b1181f28f40bba05085a0c7", "6b1856c28f40bd1a407eba76"}
 )
 
 type lbEntry struct {
@@ -31,7 +35,8 @@ type lbEntry struct {
 
 var lb struct {
 	mu        sync.Mutex
-	entries   []lbEntry
+	tab       int
+	lists     [2][]lbEntry
 	loading   bool
 	err       string
 	fetched   time.Time
@@ -49,9 +54,10 @@ func lbFetch() {
 		return
 	}
 	lb.loading, lb.err = true, ""
+	board := lb.tab
 	lb.mu.Unlock()
 	go func() {
-		entries, err := lbGet()
+		entries, err := lbGet(board)
 		lb.mu.Lock()
 		defer lb.mu.Unlock()
 		lb.loading = false
@@ -59,12 +65,12 @@ func lbFetch() {
 			lb.err = "Keine Verbindung zur Bestenliste"
 			return
 		}
-		lb.entries, lb.fetched = entries, time.Now()
+		lb.lists[board], lb.fetched = entries, time.Now()
 	}()
 }
 
-func lbGet() ([]lbEntry, error) {
-	resp, err := httpc.Get(dlBase + dlPublic + "/pipe")
+func lbGet(board int) ([]lbEntry, error) {
+	resp, err := httpc.Get(dlBase + dlPublic[board] + "/pipe")
 	if err != nil {
 		return nil, err
 	}
@@ -113,9 +119,9 @@ func lbSubmit(name string, score float64, stage int, endless bool, cc string, lo
 		return
 	}
 	sc := int(math.Min(score, 2147483647))
-	note := "normal"
+	note, board := "normal", 0
 	if endless {
-		note = "endlos"
+		note, board = "endlos", 1
 	}
 	if len(cc) != 2 || cc == "--" {
 		cc = "XX"
@@ -125,7 +131,7 @@ func lbSubmit(name string, score float64, stage int, endless bool, cc string, lo
 	lb.submitMsg, lb.submitOK = "Wird eingetragen...", false
 	lb.mu.Unlock()
 	go func() {
-		u := fmt.Sprintf("%s%s/add/%s/%d/%d/%s", dlBase, dlPrivate, url.PathEscape(name), sc, stage, note)
+		u := fmt.Sprintf("%s%s/add/%s/%d/%d/%s", dlBase, dlPrivate[board], url.PathEscape(name), sc, stage, note)
 		resp, err := httpc.Get(u)
 		lb.mu.Lock()
 		if err != nil {
@@ -135,6 +141,7 @@ func lbSubmit(name string, score float64, stage int, endless bool, cc string, lo
 		}
 		resp.Body.Close()
 		lb.submitMsg, lb.submitOK = "In der Online-Bestenliste eingetragen!", true
+		lb.tab = board
 		lb.mu.Unlock()
 		lbFetch()
 	}()
@@ -195,11 +202,39 @@ func (g *Game) renderLeaderboard() {
 	if g.meta.Name == "" {
 		drawText(bx+306, by+16, "Ohne Namen wird nichts eingetragen", cRedL, 1)
 	}
+	// tabs: runs up to stage 20 / endless mode
+	for t, name := range []string{"BIS STUFE 20", "ENDLOS"} {
+		tx := fbW/2 - 110 + t*114
+		lb.mu.Lock()
+		cur := lb.tab
+		lb.mu.Unlock()
+		hov := inRect(in.mx, in.my, tx, by+32, 106, 15)
+		acc := uint32(cGrey1)
+		if t == cur {
+			acc = cYellow
+		} else if hov {
+			acc = cWhite
+		}
+		box(tx, by+32, 106, 15, acc)
+		tc := uint32(cGrey3)
+		if t == cur {
+			tc = cYellow
+		}
+		drawTextC(tx+53, by+36, name, tc, 1)
+		if hov && in.lPress && t != cur {
+			lb.mu.Lock()
+			lb.tab = t
+			lb.mu.Unlock()
+			g.lbScroll = 0
+			playSound(sndSelect)
+			lbFetch()
+		}
+	}
 	lb.mu.Lock()
-	entries := append([]lbEntry(nil), lb.entries...)
+	entries := append([]lbEntry(nil), lb.lists[lb.tab]...)
 	loading, err := lb.loading, lb.err
 	lb.mu.Unlock()
-	y := by + 38
+	y := by + 54
 	drawText(bx+20, y, "PLATZ", cGrey2, 1)
 	drawText(bx+80, y, "NAME", cGrey2, 1)
 	drawText(bx+bw-310, y, "LAND", cGrey2, 1)

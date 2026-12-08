@@ -44,7 +44,7 @@ var objInfo = [NOBJ]struct {
 	{"Runenjagd", "Sammle grüne Runen", cGreen},
 	{"Schatzsuche", "Öffne Truhen", cMustard},
 	{"Belagerung", "Überlebe die Fäulnis", cPurple},
-	{"Kettenmeister", "Halte die Kombo 2 Sekunden - vor Ablauf der Zeit (viel Zerstörung am Stück)", 0x9fe4ff},
+	{"Kettenmeister", "Halte die Kombo 2 s lang, bevor die Zeit abläuft", 0x9fe4ff},
 	{"Tutorial", "Folge den Anweisungen", cYellow},
 	{"Schatzkammer", "40 s plündern, ohne Ziel und ohne Fäulnis", cMustard},
 	{"Versteckter Händler", "Ein Händlerbesuch - die Ebene wird übersprungen", cPink},

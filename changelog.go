@@ -8,6 +8,12 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.14.0-beta", []string{
+		"Bestenliste getrennt: \"Bis Stufe 20\" und \"Endlos\" (je Top 25).",
+		"  Wer bei Stufe 20 weiterspielt, steht mit diesem Stand auch in",
+		"  der Liste bis Stufe 20. Bot-Einträge wurden entfernt.",
+		"Fix: Texte auf den Türkarten überlappen nicht mehr.",
+	}},
 	{"1.13.0-beta", []string{
 		"Höhlenbewohner ab Stufe 3: Fledermäuse stürzen sich auf dich,",
 		"  Steinwürmer fressen sich durch den Fels, Schleime hüpfen und",

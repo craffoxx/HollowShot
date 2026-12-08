@@ -197,7 +197,7 @@ func main() {
 		}
 		shot("/tmp/p_sheet.png")
 		// leaderboard with avatars
-		lb.entries = nil
+		lb.lists[0] = nil
 		for i := 0; i < 25; i++ {
 			pr := randomProfile()
 			e := lbEntry{name: fmt.Sprintf("Spieler%d", i), score: 90000 - i*3100, stage: 30 - i, note: "normal"}
@@ -208,7 +208,7 @@ func main() {
 				fmt.Println("ROUNDTRIP FEHLER", enc)
 			}
 			e.cc = countries[pr.Country].code
-			lb.entries = append(lb.entries, e)
+			lb.lists[0] = append(lb.lists[0], e)
 		}
 		lb.fetched = time.Now()
 		g.st = ST_LB
@@ -460,8 +460,8 @@ func main() {
 		g.newRun()
 		g.floor = 6
 		g.offerDoors()
-		g.doors[0] = Door{obj: OBJ_MERCH, biome: 1, reward: R_SHARDS, reward2: -1}
-		g.doors[1].mod, g.doors[1].reward2, g.doors[1].elite = MOD_GOLD, R_DMG, false
+		g.doors[1] = Door{obj: OBJ_COMBO, biome: 5, reward: R_SPEED, reward2: R_DMG, elite: true}
+		g.doors[0] = Door{obj: OBJ_CHESTS, biome: 4, reward: R_RELIC, reward2: R_LIFE, mod: MOD_HASTE}
 		g.doors[2] = Door{obj: OBJ_VAULT, biome: 3, reward: R_SHARDS, reward2: -1}
 		g.lockUntil = 0
 		g.render()

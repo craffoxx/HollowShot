@@ -949,7 +949,7 @@ func boolI(b bool) int {
 // ---------------- path choice ----------------
 func (g *Game) doorRects() [][4]int {
 	n := len(g.doors)
-	cw, ch := 150, 222
+	cw, ch := 150, 236
 	gap := 16
 	for cw*n+gap*(n-1) > fbW-20 {
 		cw -= 10
@@ -1038,22 +1038,38 @@ func (g *Game) renderDoors() {
 			dw, dh := levelDims(g.floor + 1)
 			drawTextC(x+cw/2, ty+11, fmt.Sprintf("%s · %dx%d", bm.name, dw, dh), cGrey3, 1)
 		}
-		for li, l := range wrap(oi.goal, cw-12, 1) {
-			drawTextC(x+cw/2, ty+24+li*9, l, cWhite, 1)
+		// texts flow downwards, so long goals never overlap the reward
+		yy := ty + 24
+		for _, l := range wrap(oi.goal, cw-12, 1) {
+			drawTextC(x+cw/2, yy, l, cWhite, 1)
+			yy += 9
 		}
-		fillRect(x+6, ty+46, cw-12, 1, cGrey1)
-		drawTextC(x+cw/2, ty+52, "Belohnung", cGrey2, 1)
+		yy += 3
+		fillRect(x+6, yy, cw-12, 1, cGrey1)
+		yy += 6
+		drawTextC(x+cw/2, yy, "Belohnung", cGrey2, 1)
+		yy += 11
 		ri := rewardInfo[d.reward]
 		if d.obj == OBJ_MERCH {
 			ri.name, ri.desc, ri.col = "Händlerbesuch", "Kaufen, verkaufen, neu würfeln", cPink
 		}
-		drawTextC(x+cw/2, ty+63, ri.name, ri.col, 1)
-		for li, l := range wrap(ri.desc, cw-12, 1) {
-			drawTextC(x+cw/2, ty+74+li*9, l, cGrey3, 1)
+		drawTextC(x+cw/2, yy, ri.name, ri.col, 1)
+		yy += 11
+		for _, l := range wrap(ri.desc, cw-12, 1) {
+			drawTextC(x+cw/2, yy, l, cGrey3, 1)
+			yy += 9
 		}
 		if d.reward2 >= 0 {
+			yy += 2
 			r2 := rewardInfo[d.reward2]
-			drawTextC(x+cw/2, ty+94, "+ "+r2.name, r2.col, 1)
+			drawTextC(x+cw/2, yy, "+ "+r2.name, r2.col, 1)
+			yy += 11
+		}
+		if d.mod > 0 {
+			for _, l := range wrap(modInfo[d.mod].desc, cw-12, 1) {
+				drawTextC(x+cw/2, yy, l, modInfo[d.mod].col, 1)
+				yy += 9
+			}
 		}
 		if d.elite {
 			fillRect(x+cw-38, y+6, 34, 11, cRed)
@@ -1061,11 +1077,6 @@ func (g *Game) renderDoors() {
 			drawTextC(x+cw-21, y+8, "ELITE", cWhite, 1)
 		}
 		drawDoorMod(x, y, cw, d.mod)
-		if d.mod > 0 {
-			for li, l := range wrap(modInfo[d.mod].desc, cw-12, 1) {
-				drawTextC(x+cw/2, ty+105+li*9, l, modInfo[d.mod].col, 1)
-			}
-		}
 		drawTextC(x+cw/2, y+ch-12, fmt.Sprintf("[%d]", k+1), cGrey2, 1)
 		if hov && in.lPress {
 			g.pickDoor(k)

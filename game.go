@@ -493,7 +493,13 @@ func (g *Game) levelComplete() {
 	finalChoice := g.floor == totalLevels && !g.endless
 	if finalChoice {
 		sets = append(sets, cardSet{"DER GIPFEL IST ERREICHT", "Beenden oder in die Unendlichkeit hinabsteigen?", []Card{
-			{title: "Unendlichkeit", sub: "Endlosmodus", desc: "Spiel endlos weiter. Neue Bosse, alle 10 Stufen ein ultimativer Endboss", col: cPurple, ball: -1, apply: func() { g.endless = true }},
+			{title: "Unendlichkeit", sub: "Endlosmodus", desc: "Spiel endlos weiter. Neue Bosse, alle 10 Stufen ein ultimativer Endboss", col: cPurple, ball: -1, apply: func() {
+				g.endless = true
+				// the run up to stage 20 also counts for the normal board
+				if g.meta.Name != "" {
+					lbSubmit(g.meta.Name, g.totalScore, g.floor, false, g.myCC(), g.prof())
+				}
+			}},
 			{title: "Run beenden", sub: "Sieg", desc: "Beende den Run als Sieger (+120 Seelen)", col: cYellow, ball: -1, apply: func() { g.won = true }},
 		}})
 	}
