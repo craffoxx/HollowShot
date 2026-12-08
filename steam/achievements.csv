@@ -1,0 +1,46 @@
+api_name;name;description
+ACH_st2;Erster Abstieg;Erreiche Stufe 2
+ACH_st5;Tiefer hinab;Erreiche Stufe 5
+ACH_st10;Halbzeit;Erreiche Stufe 10
+ACH_st15;Kaum noch Licht;Erreiche Stufe 15
+ACH_win;Der Gipfel;Schließe Stufe 20 ab
+ACH_e30;Ins Unendliche;Erreiche Stufe 30 im Endlosmodus
+ACH_e50;Kein Boden in Sicht;Erreiche Stufe 50 im Endlosmodus
+ACH_b1;Erstes Blut;Besiege einen Boss
+ACH_b10;Trophäenwand;Besiege insgesamt 10 Bosse
+ACH_b50;Bossschreck;Besiege insgesamt 50 Bosse
+ACH_bnohit;Unberührbar;Besiege einen Boss ohne Treffer
+ACH_bfast;Kurzer Prozess;Besiege einen Boss in unter 45 Sekunden
+ACH_barch;Bestiarium;Besiege jede Boss-Art einmal
+ACH_c3;Zerstörung!;Erreiche einen 3-fach Multiplikator
+ACH_c5;Legendär!;Erreiche einen 5-fach Multiplikator
+ACH_c6;Göttlich!;Erreiche einen 6-fach Multiplikator
+ACH_k100;Kammerjäger;Besiege 100 Höhlenbewohner
+ACH_k1000;Ausrottung;Besiege 1000 Höhlenbewohner
+ACH_px;Pixelfresser;Zerstöre 20.000 Pixel in einem Run
+ACH_pxm;Millionär;Zerstöre insgesamt 1.000.000 Pixel
+ACH_fb25;Sammler;Entdecke 25 Kugeln
+ACH_fb100;Kugelkundler;Entdecke 100 Kugeln
+ACH_fa20;Reliquienjäger;Entdecke 20 Artefakte
+ACH_fa60;Museumsreif;Entdecke 60 Artefakte
+ACH_arsenal;Volles Arsenal;Habe 3 Kugeln gleichzeitig dabei
+ACH_a10;Schatzhorter;Trage 10 Artefakte in einem Run
+ACH_rich;Prall gefüllt;Besitze 300 Splitter gleichzeitig
+ACH_souls;Seelenhändler;Verdiene insgesamt 2000 Seelen
+ACH_f10;Lehrling der Schmiede;Kaufe 10 Seelenschmiede-Stufen
+ACH_fmax;Meisterstück;Maxe eine Verbesserung
+ACH_fall;Vollendet;Maxe die ganze Seelenschmiede
+ACH_d5;Tagwerk;Erreiche Stufe 5 im Tages-Run
+ACH_dwin;Tagessieger;Gewinne einen Tages-Run
+ACH_glass;Auf Messers Schneide;Erreiche Stufe 10 mit nur einem Herz
+ACH_lava;Heiße Sohlen;Überstehe eine Lavaflut
+ACH_esc;Gerade noch;Schaffe eine Flucht
+ACH_heart;Herzlos;Zerstöre das Herz der Höhle
+ACH_drill;Tiefbohrung;Bring die Bohrmaschine ans Ziel
+ACH_arena;Gladiator;Gewinne eine Arena
+ACH_vault;Einbrecher;Plündere eine Schatzkammer
+ACH_syn;Gute Mischung;Löse eine Synergie aus
+ACH_syn8;Meister der Mischung;Entdecke 8 Synergien
+ACH_r50;Stammgast;Spiele 50 Runs
+ACH_tut;Lernbereit;Schließe das Tutorial ab
+ACH_name;Ich bin ich;Gib dir einen Namen

@@ -45,7 +45,7 @@ func (g *Game) decorateDoors(pickR func() int) {
 	}
 	for k := range g.doors {
 		d := &g.doors[k]
-		if !d.elite && rand.Float64() < 0.3 {
+		if !d.elite && rand.Float64() < 0.4 {
 			d.mod = 1 + rand.Intn(NMOD-1)
 			d.reward2 = pickR()
 		}
@@ -65,6 +65,9 @@ func (g *Game) decorateDoors(pickR func() int) {
 // levelModStart: applied at the end of loadLevel
 func (g *Game) levelModStart() {
 	g.evT, g.evKind, g.evGold, g.evQuake, g.modT = -1, -1, 0, 0, 0
+	if g.dm(DM_DARK) && g.door.obj != OBJ_BOSS && g.door.obj != OBJ_TUTORIAL {
+		g.door.mod = MOD_DARK
+	}
 	d := g.door
 	if d.obj == OBJ_VAULT {
 		w := g.w
@@ -85,13 +88,19 @@ func (g *Game) levelModStart() {
 		g.objNeed, g.objTime, g.corrStart = 0, 40, 1e9
 		return
 	}
+	if g.cu(8) && g.objTime > 0 && d.obj != OBJ_SURVIVE && d.obj != OBJ_BOSS {
+		g.objTime *= 0.85
+	}
 	if d.mod == MOD_HASTE {
 		if g.objTime > 0 && d.obj != OBJ_SURVIVE {
 			g.objTime *= 0.7
 		}
 	}
-	if d.obj != OBJ_BOSS && d.obj != OBJ_TUTORIAL && g.floor >= 2 && rand.Float64() < 0.85 {
+	if d.obj != OBJ_BOSS && d.obj != OBJ_TUTORIAL && (g.floor >= 2 && (rand.Float64() < 0.85 || g.cu(7)) || g.dm(DM_STORM)) {
 		g.evT = 12 + rand.Float64()*20
+		if g.dm(DM_STORM) {
+			g.evT = 6
+		}
 		g.evKind = rand.Intn(4)
 	}
 }
@@ -99,6 +108,9 @@ func (g *Game) levelModStart() {
 // corrMul: corruption speed factor of modifiers and events
 func (g *Game) modCorrMul() float64 {
 	f := 1.0
+	if g.cu(4) {
+		f *= 1.25
+	}
 	switch g.door.mod {
 	case MOD_GOLD:
 		f *= 2
@@ -158,8 +170,11 @@ func (g *Game) levelModTick(dt float64) {
 		if g.evT <= 0 {
 			g.startEvent(g.evKind)
 			// more events can follow in the same level
-			if rand.Float64() < 0.6 {
+			if rand.Float64() < 0.6 || g.dm(DM_STORM) || g.cu(7) && rand.Float64() < 0.8 {
 				g.evT = 18 + rand.Float64()*18
+				if g.dm(DM_STORM) {
+					g.evT = 9 + rand.Float64()*6
+				}
 				g.evKind = rand.Intn(4)
 			}
 		}

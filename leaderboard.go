@@ -18,11 +18,24 @@ const (
 	dlBase = "http://dreamlo.com/lb/"
 )
 
-// two boards: 0 = runs up to stage 20, 1 = endless mode
+// boards: 0 = runs up to stage 20, 1 = endless mode, 2 = daily challenge
+// (daily names carry "~MMDD" so every day starts fresh)
 var (
-	dlPrivate = [2]string{"2X_eziDTGUiQn59-YuRmXgY6FdaLctQUewaJTqxMZLFw", "jLt5aRfetEW5S1GvEzBAWwCOVveznfYUWSbsjqQ2CX5Q"}
-	dlPublic  = [2]string{"6b1181f28f40bba05085a0c7", "6b1856c28f40bd1a407eba76"}
+	dlPrivate = [3]string{"2X_eziDTGUiQn59-YuRmXgY6FdaLctQUewaJTqxMZLFw", "jLt5aRfetEW5S1GvEzBAWwCOVveznfYUWSbsjqQ2CX5Q", "ATe2jJaYbkawJCLypxfVpQDx1TmqOwfUeaNH4KtnMRQw"}
+	dlPublic  = [3]string{"6b1181f28f40bba05085a0c7", "6b1856c28f40bd1a407eba76", "6b185c968f40bd1a407ec89f"}
 )
+
+func daySuffix() string { return fmt.Sprintf("~%04d", today()%10000) }
+
+func (g *Game) lbBoard() int {
+	if g.daily {
+		return 2
+	}
+	if g.endless {
+		return 1
+	}
+	return 0
+}
 
 type lbEntry struct {
 	name  string
@@ -36,7 +49,7 @@ type lbEntry struct {
 var lb struct {
 	mu        sync.Mutex
 	tab       int
-	lists     [2][]lbEntry
+	lists     [3][]lbEntry
 	loading   bool
 	err       string
 	fetched   time.Time
@@ -111,21 +124,29 @@ func lbGet(board int) ([]lbEntry, error) {
 		if board == 0 && (e.note == "endlos" || e.stage > 20) {
 			continue
 		}
+		if board == 2 {
+			k := strings.LastIndex(e.name, "~")
+			if k < 0 || e.name[k:] != daySuffix() {
+				continue
+			}
+			e.name = e.name[:k]
+		}
 		out = append(out, e)
 	}
 	return out, nil
 }
 
 // lbSubmit sends the result of a run in the background
-func lbSubmit(name string, score float64, stage int, endless bool, cc string, look *Profile) {
+func lbSubmit(name string, score float64, stage int, board int, cc string, look *Profile) {
 	name = cleanName(name)
 	if name == "" || score < 1 {
 		return
 	}
 	sc := int(math.Min(score, 2147483647))
-	note, board := "normal", 0
-	if endless {
-		note, board = "endlos", 1
+	note := []string{"normal", "endlos", "daily"}[board]
+	if board == 2 {
+		lbCleanDaily()
+		name += daySuffix()
 	}
 	if len(cc) != 2 || cc == "--" {
 		cc = "XX"
@@ -151,6 +172,26 @@ func lbSubmit(name string, score float64, stage int, endless bool, cc string, lo
 	}()
 }
 
+// lbCleanDaily removes yesterday's entries so the 25 places stay free
+func lbCleanDaily() {
+	go func() {
+		resp, err := httpc.Get(dlBase + dlPublic[2] + "/pipe")
+		if err != nil {
+			return
+		}
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+		resp.Body.Close()
+		for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+			n := strings.Split(line, "|")[0]
+			if k := strings.LastIndex(n, "~"); n != "" && (k < 0 || n[k:] != daySuffix()) {
+				if r, err := httpc.Get(dlBase + dlPrivate[2] + "/delete/" + n); err == nil {
+					r.Body.Close()
+				}
+			}
+		}
+	}()
+}
+
 // cleanName keeps names safe for the leaderboard URL
 func cleanName(s string) string {
 	var b strings.Builder
@@ -159,7 +200,7 @@ func cleanName(s string) string {
 		if n >= 14 {
 			break
 		}
-		if r == '*' || r == '/' || r == '\\' || r == '|' || r == '?' || r == '#' || r == '%' || r < 32 {
+		if r == '*' || r == '~' || r == '/' || r == '\\' || r == '|' || r == '?' || r == '#' || r == '%' || r < 32 {
 			continue
 		}
 		b.WriteRune(r)
@@ -207,8 +248,8 @@ func (g *Game) renderLeaderboard() {
 		drawText(bx+306, by+16, "Ohne Namen wird nichts eingetragen", cRedL, 1)
 	}
 	// tabs: runs up to stage 20 / endless mode
-	for t, name := range []string{"BIS STUFE 20", "ENDLOS"} {
-		tx := fbW/2 - 110 + t*114
+	for t, name := range []string{"BIS STUFE 20", "ENDLOS", "HEUTE"} {
+		tx := fbW/2 - 167 + t*114
 		lb.mu.Lock()
 		cur := lb.tab
 		lb.mu.Unlock()

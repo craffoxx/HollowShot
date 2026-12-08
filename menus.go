@@ -48,6 +48,8 @@ const (
 	BOOK_BALLS
 	BOOK_ARTS
 	BOOK_BOSSES
+	BOOK_SYN
+	BOOK_ACH
 )
 
 func (g *Game) openBook(tab int, ret State) {
@@ -235,7 +237,7 @@ func (g *Game) renderBook() {
 	}
 	bx, by, bw, bh := 10, 10, fbW-20, fbH-20
 	box(bx, by, bw, bh, 0)
-	tabs := []string{"TUTORIAL", "PIXEL", "KUGELN", "ARTEFAKTE", "BESTIARIUM"}
+	tabs := []string{"TUTORIAL", "PIXEL", "KUGELN", "ARTEFAKTE", "BESTIARIUM", "SYNERGIEN", "ERFOLGE"}
 	tw := (bw - 120) / len(tabs)
 	for k, t := range tabs {
 		x := bx + 10 + k*tw
@@ -381,6 +383,12 @@ func (g *Game) renderBook() {
 	if g.bookTab == BOOK_BOSSES {
 		pages = g.renderBestiary(bx, cy, bw, ch, tip)
 	}
+	if g.bookTab == BOOK_SYN {
+		g.renderSynPage(bx, cy, bw, ch, tip)
+	}
+	if g.bookTab == BOOK_ACH {
+		pages = g.renderAchPage(bx, cy, bw, ch, g.bookPage, tip)
+	}
 	// paging
 	if pages > 1 {
 		py := by + bh - 22
@@ -435,6 +443,10 @@ func (g *Game) renderBestiary(bx, cy, bw, ch int, tip func(string, string, uint3
 		}
 		drawText(x+30, y+4, clip(d.name, cw-36), nc, 1)
 		drawText(x+30, y+14, clip(archInfo[d.arch].name+" · "+d.title, cw-36), cGrey2, 1)
+		if n, best := g.bossBest(i); n > 0 {
+			s := fmt.Sprintf("%dx besiegt · Bestzeit %s", n, fmtClock(best))
+			drawText(x+30, y+23, clip(s, cw-36), 0x9af07a, 1)
+		}
 		if inRect(in.mx, in.my, x, y, cw, rowH-4) {
 			desc := ""
 			for _, a := range d.abil {

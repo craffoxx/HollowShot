@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // ---------------- mixer ----------------
@@ -288,6 +289,8 @@ var (
 	scMajor  = []int{0, 2, 4, 5, 7, 9, 11}
 	scPhrygD = []int{0, 1, 4, 5, 7, 8, 10}
 	scDorian = []int{0, 2, 3, 5, 7, 9, 10}
+	scLydian = []int{0, 2, 4, 6, 7, 9, 11}
+	scHarm   = []int{0, 2, 3, 5, 7, 8, 11}
 )
 
 const (
@@ -296,6 +299,13 @@ const (
 	MUS_ACT2
 	MUS_BOSS
 	MUS_SHOP
+	MUS_MOSS // one track per biome, same order as BI_*
+	MUS_CRYSTAL
+	MUS_MUSH
+	MUS_FROST
+	MUS_MAGMA
+	MUS_VOID
+	MUS_ULT
 	NMUS
 )
 
@@ -305,6 +315,13 @@ var musDefs = [NMUS]trackDef{
 	{138, 64, scMinor, []int{0, 3, 5, 4}, 1, 33, oPulse25},
 	{162, 60, scPhrygD, []int{0, 1, 0, 6}, 2, 47, oPulse50},
 	{112, 65, scMajor, []int{0, 4, 5, 3}, 0, 5, oPulse25},
+	{104, 60, scDorian, []int{0, 3, 4, 3}, 0, 101, oPulse25}, // moss: calm, earthy
+	{132, 67, scLydian, []int{0, 1, 4, 5}, 1, 202, oPulse12}, // crystal: bright, glassy
+	{118, 58, scDorian, []int{0, 2, 5, 4}, 1, 303, oPulse50}, // mushrooms: bouncy
+	{96, 62, scMinor, []int{0, 5, 3, 4}, 0, 404, oPulse12},   // frost: slow, cold
+	{150, 57, scHarm, []int{0, 5, 4, 4}, 2, 505, oPulse50},   // magma: driving
+	{124, 55, scPhrygD, []int{0, 1, 6, 1}, 1, 606, oPulse25}, // void: eerie
+	{176, 57, scHarm, []int{0, 1, 4, 5}, 2, 707, oPulse50},   // ultimate boss
 }
 
 var musCache [NMUS][]float32
@@ -450,11 +467,22 @@ func renderTrack(def trackDef) []float32 {
 	return buf
 }
 
+var musMu sync.Mutex
+
 func music(id int) []float32 {
+	musMu.Lock()
+	defer musMu.Unlock()
 	if musCache[id] == nil {
 		musCache[id] = renderTrack(musDefs[id])
 	}
 	return musCache[id]
+}
+
+// prewarmMusic renders all tracks in the background so level starts don't stutter
+func prewarmMusic() {
+	for id := 0; id < NMUS; id++ {
+		music(id)
+	}
 }
 
 // ---------------- embedded level song (8-bit mu-law, 32 kHz) ----------------
@@ -612,10 +640,11 @@ func (g *Game) updateMusic() {
 		}
 		if g.boss != nil && !g.boss.dead {
 			id = MUS_BOSS
-		} else if g.act() >= 2 {
-			id = MUS_ACT2
+			if g.boss.ult {
+				id = MUS_ULT
+			}
 		} else {
-			id = MUS_ACT1
+			id = MUS_MOSS + clampi(g.bi, 0, BI_VOID)
 		}
 	case ST_MERCHANT:
 		id = MUS_SHOP
@@ -631,7 +660,7 @@ func (g *Game) updateMusic() {
 	musicVol = base
 	sfxVol = float32(g.set.Sfx) / 100 * 0.75
 	masterVol = float32(g.set.Master) / 100
-	if id == MUS_ACT1 || id == MUS_ACT2 {
+	if id >= MUS_MOSS && id <= MUS_VOID {
 		if len(customMusic) > 0 {
 			setMusic(customMusic[(g.floor-1+len(customMusic))%len(customMusic)])
 			return

@@ -8,21 +8,31 @@ import (
 
 // ---------------- save ----------------
 type Meta struct {
-	Souls   int            `json:"souls"`
-	Up      map[string]int `json:"up"`
-	Best    int            `json:"best"`
-	Runs    int            `json:"runs"`
-	Wins    int            `json:"wins"`
-	FoundB  []int          `json:"foundBalls"`
-	FoundA  []int          `json:"foundArtifacts"`
-	FoundX  []int          `json:"foundBosses"`
-	BestE   int            `json:"bestEndless"`
-	TutDone bool           `json:"tutorialDone"`
-	Name    string         `json:"name"`
-	Prof    Profile        `json:"profile"`
-	SeenVer string         `json:"seenVersion"`
-	CatVer  int            `json:"catalogVersion"`
-	Set     *Settings      `json:"settings"`
+	Souls      int             `json:"souls"`
+	Up         map[string]int  `json:"up"`
+	Best       int             `json:"best"`
+	Runs       int             `json:"runs"`
+	Wins       int             `json:"wins"`
+	FoundB     []int           `json:"foundBalls"`
+	FoundA     []int           `json:"foundArtifacts"`
+	FoundX     []int           `json:"foundBosses"`
+	BestE      int             `json:"bestEndless"`
+	TutDone    bool            `json:"tutorialDone"`
+	Name       string          `json:"name"`
+	Prof       Profile         `json:"profile"`
+	SeenVer    string          `json:"seenVersion"`
+	DailyDay   int             `json:"dailyDay"`
+	DailyTries int             `json:"dailyTries"`
+	DailyBest  int             `json:"dailyBest"`
+	Ach        map[string]bool `json:"achievements"`
+	Stat       map[string]int  `json:"stats"`
+	Title      string          `json:"title"`
+	Syn        map[string]bool `json:"synergies"`
+	Curse      int             `json:"curse"`
+	CurseMax   int             `json:"curseMax"`
+	Frame      uint32          `json:"frame"`
+	CatVer     int             `json:"catalogVersion"`
+	Set        *Settings       `json:"settings"`
 }
 
 func savePath() string {
@@ -65,6 +75,9 @@ func (g *Game) loadMeta() {
 		g.meta.Set = defaultSettings()
 	}
 	g.set = g.meta.Set
+	if g.set.MusV < 1 { // biome music is new: switch it on once
+		g.set.LevelSong, g.set.MusV = false, 1
+	}
 	// the item catalogs were rebuilt: old collection ids no longer match
 	if g.meta.CatVer < catalogVersion {
 		g.meta.FoundA, g.meta.FoundB, g.meta.CatVer = nil, nil, catalogVersion

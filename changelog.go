@@ -8,6 +8,18 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.16.0-beta", []string{
+		"Tages-Run: gleiche Welt und Regel für alle, eigene Liste \"HEUTE\".",
+		"45 Erfolge mit Titeln und Rahmenfarben (Sammlung > Erfolge).",
+		"Fluch-Stufen 1-10 nach dem ersten Sieg: mehr Nachteile, mehr Seelen.",
+		"Boss-Vorstellung beim Erscheinen, Bestzeiten im Bestiarium.",
+		"Controller-Unterstützung (Xbox/XInput).",
+		"Eigene Musik für jedes Biom und den Endboss.",
+		"15 Synergien zwischen Kugeln und Artefakten (Sammlung > Synergien).",
+		"Neue Run-Zusammenfassung: Schaden pro Kugel, Todesursache, Weg.",
+		"Härter: Bosse zäher, Fledermäuse schneller, weniger Zeit,",
+		"  Fäulnis früher, mehr Level-Modifikatoren.",
+	}},
 	{"1.15.1-beta", []string{
 		"Fix: Endlos-Runs alter Spielversionen tauchen nicht mehr in der",
 		"  Liste \"Bis Stufe 20\" auf.",

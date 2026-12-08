@@ -113,7 +113,7 @@ func (g *Game) comboPixelsLeft() int {
 func depthVal(lvl int) float64 { return deepGrowth(1.06, lvl, 61, 0.03) }
 
 // timeLimit for the time-pressure objective
-func timeLimit(lvl int) float64 { return 85 + 0.5*float64(lvl) }
+func timeLimit(lvl int) float64 { return 75 + 0.5*float64(lvl) }
 
 // ---------------- level rewards ----------------
 const (
@@ -157,6 +157,7 @@ var actBiomes = [4][2]int{{0, 2}, {1, 3}, {4, 3}, {5, 4}}
 var bossBiome = [4]int{0, 1, 4, 5}
 
 func (g *Game) offerDoors() {
+	g.dailySeed(1)
 	next := g.floor + 1
 	act := ((next - 1) / 5) % 4 // biomes cycle in endless mode
 	g.doors = nil

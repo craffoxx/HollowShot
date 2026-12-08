@@ -35,6 +35,7 @@ type Settings struct {
 	Music      int       `json:"music"`
 	Sfx        int       `json:"sfx"`
 	LevelSong  bool      `json:"levelSong"`
+	MusV       int       `json:"musicVersion"`
 	Pack       int       `json:"pack"`
 	Shake      bool      `json:"shake"`
 	Particles  int       `json:"particles"`
@@ -48,7 +49,7 @@ type Settings struct {
 }
 
 func defaultSettings() *Settings {
-	return &Settings{Master: 80, Music: 70, Sfx: 80, LevelSong: true, Shake: true, Particles: 1, Zoom: 8, Hints: true, Keys: defaultKeys, Valid: true}
+	return &Settings{Master: 80, Music: 70, Sfx: 80, LevelSong: false, MusV: 1, Shake: true, Particles: 1, Zoom: 8, Hints: true, Keys: defaultKeys, Valid: true}
 }
 
 func (g *Game) held(a int) bool    { return in.keys[g.set.Keys[a]&0xff] }
@@ -236,7 +237,7 @@ func (g *Game) renderSettings() {
 		if !s.LevelSong {
 			lv = 1
 		}
-		if g.chooser(cx, ly, 180, &lv, []string{"Song", "Chiptune"}) {
+		if g.chooser(cx, ly, 180, &lv, []string{"Song", "Biom-Musik"}) {
 			s.LevelSong = lv == 0
 			changed = true
 		}

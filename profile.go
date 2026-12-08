@@ -574,6 +574,9 @@ func (g *Game) renderProfileBox() {
 	x, y := fbW-w-8, 10
 	hov := inRect(in.mx, in.my, x, y, w, h)
 	acc := uint32(cGrey3)
+	if g.meta.Frame != 0 {
+		acc = g.meta.Frame
+	}
 	if hov {
 		acc = cYellow
 	}
@@ -587,7 +590,11 @@ func (g *Game) renderProfileBox() {
 	drawText(x+48, y+12, clip(name, w-52), cWhite, 1)
 	c := countries[p.Country%len(countries)]
 	drawText(x+48, y+25, clip(c.name, w-52), cGrey3, 1)
-	drawText(x+48, y+38, races[p.Race%len(races)].name, cGrey3, 1)
+	if g.meta.Title != "" {
+		drawText(x+48, y+38, clip(g.meta.Title, w-52), cYellow, 1)
+	} else {
+		drawText(x+48, y+38, races[p.Race%len(races)].name, cGrey3, 1)
+	}
 	if hov && in.lPress {
 		g.nameEdit = g.meta.Name
 		g.st = ST_PROFILE

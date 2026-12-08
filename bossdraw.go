@@ -14,7 +14,7 @@ func (g *Game) drawBoss() {
 	z := g.zoom
 	sc := 1.0
 	if b.intro > 0 {
-		sc = clampf(1-b.intro/1.8, 0.15, 1)
+		sc = clampf(1-b.intro/introLen, 0.15, 1)
 	}
 	casting := b.castA >= 0
 	flash := b.hurt > 0 || (b.roar > 0 && int(b.roar*12)%2 == 0) ||

@@ -303,6 +303,8 @@ func main() {
 	initSounds()
 	decodeSong()
 	loadCustomMusic()
+	go prewarmMusic()
+	steamInit()
 	initAudio()
 	hInst, _, _ := pGetModuleHandleW.Call(0)
 	cls, _ := syscall.UTF16PtrFromString("HollowshotWnd")
@@ -368,6 +370,7 @@ func main() {
 		}
 		blinkT += dt
 		g.update(dt)
+		steamTick()
 		g.updateMusic()
 		pumpAudio()
 		g.render()

@@ -68,7 +68,7 @@ func (g *Game) updatePlayer(dt float64) {
 		dy++
 	}
 	if l := math.Hypot(dx, dy); l > 0 {
-		sp := plSpeed * (1 + 0.03*float64(g.meta.Up["move"]))
+		sp := plSpeed * (1 + 0.03*float64(g.ups["move"]))
 		dx, dy = dx/l*sp, dy/l*sp
 	}
 	approach := func(v, want float64) float64 {
@@ -89,7 +89,7 @@ func (g *Game) updatePlayer(dt float64) {
 		}
 		if l := math.Hypot(ddx, ddy); l > 0.01 {
 			g.dashDX, g.dashDY = ddx/l, ddy/l
-			g.dashT, g.dashCD = 0.16, plDashCD*g.mods.dashMul*(1-0.06*float64(g.meta.Up["dash"]))
+			g.dashT, g.dashCD = 0.16, plDashCD*g.mods.dashMul*(1-0.06*float64(g.ups["dash"]))
 			g.invuln = math.Max(g.invuln, 0.3)
 			playSoundV(sndSelect, 0.5, 1.6)
 		}

@@ -384,6 +384,7 @@ func (g *Game) renderPlay() {
 		rectLine(1, 1, fbW-2, fbH-2, cRedL)
 	}
 	g.renderHUD()
+	g.drawBossIntro()
 }
 
 func thick(x0, y0, x1, y1, w int, c uint32) {
@@ -817,7 +818,7 @@ func (g *Game) renderHUD() {
 		g.tooltip(hx+hov*(slotS+slotG), hotbarBoxY()-6, v.name+"  ["+fmt.Sprint(hov+1)+"]", d, rarInfo[v.rarity].col)
 	}
 	// ---- level banner ----
-	if g.banner > 0 && (g.banner > 0.4 || int(g.banner*20)%2 == 0) {
+	if g.banner > 0 && (g.boss == nil || g.boss.intro <= 0) && (g.banner > 0.4 || int(g.banner*20)%2 == 0) {
 		t1 := fmt.Sprintf("STUFE %d", g.floor)
 		t2 := oi.goal
 		if pr, tx := g.objProgress(); tx != "" && g.door.obj >= OBJ_POINTS {
@@ -1211,6 +1212,8 @@ func (g *Game) updateMenus(dt float64) {
 
 func (g *Game) render() {
 	defer g.drawLockBar()
+	defer g.drawPadCursor()
+	defer g.drawAchPop(0)
 	switch g.st {
 	case ST_PLAY:
 		g.renderPlay()
@@ -1297,6 +1300,15 @@ func (g *Game) scanlines() {
 }
 
 func (g *Game) renderTitle() {
+	if !g.achInit {
+		g.achInit = true
+		g.checkAch(EV_TICK) // unlock what older saves already earned
+		for id, ok := range g.meta.Ach {
+			if ok {
+				steamUnlock(id)
+			}
+		}
+	}
 	if upd.state >= 1 && upd.state <= 4 || g.notesOpen || g.changelogPending() {
 		// the title stays visible but inert while a popup is open
 		mx, my, click := in.mx, in.my, in.lPress
@@ -1338,6 +1350,7 @@ func (g *Game) renderTitle() {
 		if smallBtn(x0+bw+6, by, 44, "NEU", cRedL, true) {
 			if g.confirmNew {
 				g.confirmNew = false
+				g.daily = false
 				g.newRun()
 				playSound(sndPick)
 				return
@@ -1347,10 +1360,11 @@ func (g *Game) renderTitle() {
 		if g.confirmNew {
 			drawText(x0+bw+56, by+4, "Nochmal klicken: Run verwerfen", cRedL, 1)
 		}
-	} else if btn(button{x0, by, bw, bh, "NEUER RUN"}, true) || in.press[0x0D] || in.press[0x20] {
+	} else if g.renderCurseSel(x0-96, by); btn(button{x0, by, bw, bh, "NEUER RUN"}, true) || in.press[0x0D] || in.press[0x20] {
 		if !g.meta.TutDone && g.meta.Runs == 0 {
 			g.startTutorial() // very first game: learn the basics first
 		} else {
+			g.daily = false
 			g.newRun()
 		}
 		playSound(sndPick)
@@ -1379,6 +1393,7 @@ func (g *Game) renderTitle() {
 	drawTextC(fbW/2, by+136, fmt.Sprintf("Seelen %d  ·  Rekord Stufe %d  ·  Siege %d", g.meta.Souls, g.meta.Best, g.meta.Wins), cWhite, 1)
 	drawText(6, 6, "Enter Start  ·  F11 Vollbild  ·  M Ton", 0x9fb4b8, 1)
 	g.renderUpdate()
+	g.renderDailyBox()
 	g.renderProfileBox()
 }
 
@@ -1532,6 +1547,7 @@ func (g *Game) renderShop() {
 					g.meta.Souls -= c
 					g.meta.Up[u.id] = l + 1
 					g.saveMeta()
+					g.checkAch(EV_TICK)
 					playSound(sndPick)
 				} else {
 					playSound(sndHurt)
@@ -1605,32 +1621,19 @@ func (g *Game) renderEnd() {
 		drawBlockText(fbW/2, 30, "ENDE", 6, 0x24383c)
 		drawTextC(fbW/2, 84, "Die Fäulnis hat deinen Kern verschlungen.", cWhite, 1)
 	}
-	m := int(g.runTime)
-	rows := [][2]string{
-		{"Stufe", g.stageName()},
-		{"Bosse besiegt", fmt.Sprint(g.bossKills)},
-		{"Zerstörte Pixel", fmtNum(float64(g.mined))},
-		{"Kugeln", fmt.Sprint(g.shots)},
-		{"Truhen", fmt.Sprint(g.chests)},
-		{"Zeit", fmt.Sprintf("%d:%02d", m/60, m%60)},
-	}
-	box(fbW/2-120, 100, 240, 88, 0)
-	for k, r := range rows {
-		drawText(fbW/2-110, 108+k*12, r[0], cGrey3, 1)
-		drawText(fbW/2+110-textW(r[1], 1), 108+k*12, r[1], cWhite, 1)
-	}
+	g.renderSummary(100)
 	// online leaderboard
 	lb.mu.Lock()
 	msg, ok := lb.submitMsg, lb.submitOK
 	lb.mu.Unlock()
 	if g.meta.Name == "" && !g.lbSent && g.totalScore >= 1 {
-		drawTextC(fbW/2, 250, "Name für die Online-Bestenliste:", cWhite, 1)
-		if textField(fbW/2-110, 262, 140, &g.nameEdit, true) || btn(button{fbW/2 + 36, 262, 74, 17, "EINTRAGEN"}, false) {
+		drawTextC(fbW/2, 284, "Name für die Online-Bestenliste:", cWhite, 1)
+		if textField(fbW/2-110, 296, 140, &g.nameEdit, true) || btn(button{fbW/2 + 36, 296, 74, 17, "EINTRAGEN"}, false) {
 			if n := cleanName(g.nameEdit); n != "" {
 				g.meta.Name = n
 				g.saveMeta()
 				g.lbSent = true
-				lbSubmit(n, g.totalScore, g.floor, g.endless, g.myCC(), g.prof())
+				lbSubmit(n, g.totalScore, g.floor, g.lbBoard(), g.myCC(), g.prof())
 			}
 		}
 	} else if msg != "" {
@@ -1638,12 +1641,12 @@ func (g *Game) renderEnd() {
 		if ok {
 			c = cGreen
 		}
-		drawTextC(fbW/2, 258, msg, c, 1)
+		drawTextC(fbW/2, 290, msg, c, 1)
 	}
 	s := fmt.Sprintf("+%d Seelen", g.lastSouls)
-	drawSprite(fbW/2-textW(s, 2)/2-14, 198, sprSkull, 2, 0)
-	drawText(fbW/2-textW(s, 2)/2+4, 198, s, cWhite, 2)
-	if btn(button{fbW/2 - 66, 290, 132, 16, "WEITER"}, true) || (in.press[0x0D] && g.meta.Name != "") {
+	drawSprite(fbW/2-textW(s, 2)/2-14, 256, sprSkull, 2, 0)
+	drawText(fbW/2-textW(s, 2)/2+4, 256, s, cWhite, 2)
+	if btn(button{fbW/2 - 66, 322, 132, 16, "WEITER"}, true) || (in.press[0x0D] && g.meta.Name != "") {
 		g.st = ST_TITLE
 	}
 }

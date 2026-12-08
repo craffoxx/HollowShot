@@ -128,7 +128,7 @@ func (g *Game) pickBoss(level int) int {
 
 func bossHP(tier int, ult bool) float64 {
 	t := float64(tier)
-	hp := 330 * math.Pow(1+t, 1.55) * deepGrowth(1.06, maxi(1, tier-2), 18, 0.05)
+	hp := 380 * math.Pow(1+t, 1.55) * deepGrowth(1.06, maxi(1, tier-2), 18, 0.05)
 	if ult {
 		hp *= math.Min(1.6, 0.95+0.07*t) // the first ultimate bosses are gentler
 	}
@@ -149,9 +149,12 @@ func (g *Game) spawnBoss() {
 		r *= 1.3
 	}
 	hp := bossHP(tier, d.ult)
+	if g.cu(1) {
+		hp *= 1.25
+	}
 	b := &Boss{kind: k, arch: d.arch, tier: tier, ult: d.ult, x: float64(w.gx) + 0.5, y: float64(w.gy) + 0.5,
-		r: r, baseR: r, hp: hp, max: hp, intro: 1.8, castA: -1, lastAb: -1,
-		timeLeft: 120 + 8*math.Min(float64(tier), 10) + 4*float64(g.meta.Up["bosstime"]), abil: d.abil, abT: 2.5, ulT: 10}
+		r: r, baseR: r, hp: hp, max: hp, intro: introLen, castA: -1, lastAb: -1,
+		timeLeft: 120 + 8*math.Min(float64(tier), 10) + 4*float64(g.ups["bosstime"]), abil: d.abil, abT: 2.5, ulT: 10}
 	if d.ult {
 		b.timeLeft += 45
 		b.ulT = 7
@@ -312,6 +315,12 @@ func (g *Game) killBoss() {
 	}
 	b.dead = true
 	g.hitStop(0.15)
+	g.stat("boss", 1)
+	g.recordBossKill(b.kind)
+	if g.meta.Stat["arch"]&(1<<b.arch) == 0 {
+		g.meta.Stat["arch"] |= 1 << b.arch
+	}
+	g.checkAch(EV_BOSS)
 	g.slowmo = 1.2
 	d := bossDefs[b.kind]
 	g.explode(b.x, b.y, b.r+3, 0, d.col)
@@ -530,6 +539,9 @@ func (g *Game) updateBoss(dt float64) {
 	for i := range b.segs {
 		b.segs[i].hurt -= dt
 	}
+	if b.intro <= 0 {
+		g.bossFightT += dt
+	}
 	if b.intro > 0 {
 		b.intro -= dt
 		if rand.Float64() < 0.6 {
@@ -561,6 +573,9 @@ func (g *Game) updateBoss(dt float64) {
 	switch b.arch {
 	case A_BEAST, A_WORM, A_SLIME, A_EYE, A_HANDS:
 		spdMul *= 1.3
+	}
+	if g.dm(DM_BOSS) {
+		spdMul *= 1.25
 	}
 	if b.slow > 0 {
 		spdMul *= 0.4
@@ -799,6 +814,9 @@ func (g *Game) updateAbilities(b *Boss, dt, sm float64) {
 		return
 	}
 	cd := math.Max(0.9, 2.5*math.Pow(0.96, float64(b.tier))) * (1 - 0.25*float64(b.phase))
+	if g.cu(6) {
+		cd *= 0.85
+	}
 	if b.enrageT > 0 {
 		cd *= 0.6
 	}

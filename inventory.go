@@ -33,7 +33,7 @@ func addQuiver() {
 
 // recalc rebuilds all modifiers from scratch: meta upgrades, permanent level rewards, artifacts
 func (g *Game) recalc() {
-	m := g.meta.Up
+	m := g.ups
 	f := func(id string) float64 { return float64(m[id]) }
 	g.mods = Mods{dmg: 1 + 0.05*f("power"), life: 1 + 0.04*f("life"), points: 0.06 * f("start"), maxMult: 4 + 0.15*f("eff"),
 		multGain: 1 + 0.04*f("gain"), startMult: 1 + 0.05*f("startm"), corr: 1 - 0.04*f("purge"),
@@ -52,9 +52,19 @@ func (g *Game) recalc() {
 		}
 	}
 	g.recalcRelics()
+	g.applySynergies()
 	g.maxHearts = maxi(1, 3+m["heart"]+g.extraHearts+g.mods.hearts)
-	if g.rel(R_SCHICKSALSMASKE) {
+	if g.rel(R_SCHICKSALSMASKE) || g.dm(DM_GLASS) {
 		g.maxHearts = 1
+	}
+	if g.dm(DM_GLASS) {
+		g.mods.dmg *= 1.6
+	}
+	if g.cu(5) {
+		g.maxHearts = maxi(1, g.maxHearts-1)
+	}
+	if g.cu(10) {
+		g.mods.dmg *= 0.85
 	}
 	g.hearts = minI(g.hearts, g.maxHearts)
 	if g.sel >= len(g.loadout) {

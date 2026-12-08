@@ -160,6 +160,130 @@ func main() {
 		fmt.Printf("Zeit abgelaufen: Herzen %d -> %d, neue Zeit %.0fs\n", h1, g.hearts, g.objTime)
 		return
 	}
+	if os.Getenv("DAILYTEST") != "" {
+		resizeFB(640, 380)
+		sig := func() string {
+			g := newGame()
+			g.startDaily()
+			out := fmt.Sprintf("mod=%s doors=", dailyMods[g.dailyMod].name)
+			for _, d := range g.doors {
+				out += fmt.Sprintf("%d/%d ", d.obj, d.biome)
+			}
+			g.pickDoor(0)
+			h := 0
+			for _, m := range g.w.mat {
+				h = h*31 + int(m)
+			}
+			return out + fmt.Sprintf("world=%d hearts=%d spl=%d", h, g.maxHearts, g.splitters)
+		}
+		a := sig()
+		rand.Float64()
+		b := sig()
+		fmt.Println(a)
+		fmt.Println("gleich:", a == b)
+		g := newGame()
+		g.meta.SeenVer = gameVersion
+		g.st = ST_TITLE
+		g.render()
+		shot("/tmp/daily.png")
+		return
+	}
+	if os.Getenv("ACHTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.SeenVer = gameVersion
+		g.newRun()
+		g.floor, g.mult = 11, 5.2
+		g.checkAch(EV_TICK)
+		g.render()
+		shot("/tmp/ach0.png")
+		g.meta.Title, g.meta.Frame = "Legende", cPink
+		g.openBook(BOOK_ACH, ST_TITLE)
+		g.render()
+		shot("/tmp/ach1.png")
+		fmt.Println("freigeschaltet:", len(g.meta.Ach), "pop:", g.achPop)
+		g.st = ST_TITLE
+		g.render()
+		shot("/tmp/ach2.png")
+		return
+	}
+	if os.Getenv("CURSETEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.SeenVer = gameVersion
+		g.meta.CurseMax, g.meta.Curse = 6, 5
+		g.newRun()
+		fmt.Println("fluch", g.curse, "herzen", g.maxHearts, "splitter", g.splitters)
+		deleteRun(g)
+		g.st = ST_TITLE
+		in.mx, in.my = fbW/2-150, 240
+		g.render()
+		shot("/tmp/curse.png")
+		return
+	}
+	if os.Getenv("INTROTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.SeenVer = gameVersion
+		g.newRun()
+		g.floor = 4
+		g.offerDoors()
+		g.pickDoor(0)
+		for f := 0; f < 80; f++ {
+			g.update(1.0 / 60)
+		}
+		g.render()
+		shot("/tmp/intro.png")
+		deleteRun(g)
+		return
+	}
+	if os.Getenv("ENDTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.SeenVer = gameVersion
+		g.meta.Name = "Test"
+		g.newRun()
+		g.addBall(ballCatalog[B_FIRE], false)
+		g.addBall(ballCatalog[B_FROST], false)
+		g.addBall(ballCatalog[B_LIGHT], false)
+		for i, sl := range g.loadout {
+			g.dmgBy[sl.v] = float64(1000 * (i + 1))
+		}
+		for f := 0; f < 13; f++ {
+			g.path = append(g.path, pathStep{[]int{0, 1, 2, 3, OBJ_VAULT}[f%5], f / 5, 40 + float64(f), f < 12})
+		}
+		g.floor, g.totalScore, g.lastHurt = 13, 123456, "Ein Schleim hat dich erwischt!"
+		g.st = ST_OVER
+		in.mx, in.my = fbW/2-214+8+16*4+5, 225
+		g.render()
+		shot("/tmp/end.png")
+		fmt.Println("synergien:", g.synOn)
+		g.openBook(BOOK_SYN, ST_TITLE)
+		g.render()
+		shot("/tmp/syn.png")
+		deleteRun(g)
+		return
+	}
+	if os.Getenv("ACHCSV") != "" {
+		f, _ := os.Create(os.Getenv("ACHCSV"))
+		fmt.Fprintln(f, "api_name;name;description")
+		for _, a := range achList {
+			fmt.Fprintf(f, "ACH_%s;%s;%s\n", a.id, a.name, a.desc)
+		}
+		f.Close()
+		return
+	}
+	if os.Getenv("NAMES") != "" {
+		newGame()
+		for _, b := range []int{B_FIRE, B_FROST, B_POISON, B_SAEURE, B_BOMB, B_BOOM, B_MINE, B_LIGHT, B_SCHOCK, B_PRISM, B_KOMET, B_METEOR, B_SPIEGEL, B_ECHO, B_SCHWARM, B_SPORE, B_LANZE, B_LASER, B_SCHATZ, B_JUWEL, B_VOID, B_ZWILLING, B_KLON, B_DRILL, B_HAMMER} {
+			fmt.Print(ballCatalog[b].name, " | ")
+		}
+		fmt.Println()
+		for _, r := range []int{R_EWIGEFLAMME, R_FROSTSIEGEL, R_FROSTKERN, R_GIFTPHIOLE, R_SPRENGMEISTER, R_DONNERHORN, R_PRISMENSTEIN, R_KOMETENMANTEL, R_STERNENSTAUB, R_SPIEGELSCHERBE, R_ECHOSTEIN, R_BIENENKOENIGIN, R_ZIELFERNROHR, R_GOLDGANS, R_GLUECKSTALER, R_SCHWARZEPERLE, R_ZWILLINGSSTERN} {
+			fmt.Print(relics[r].name, " | ")
+		}
+		return
+	}
 	if os.Getenv("UPDTEST") != "" {
 		resizeFB(640, 380)
 		g := newGame()
@@ -309,6 +433,38 @@ func main() {
 			b := g.spawnBall(Slot{ballCatalog[NB-1], 1}, g.lx, g.ly, 1)
 			b2 := g.spawnBall(Slot{ballCatalog[B_BASIC], 1}, g.lx, g.ly, 1)
 			fmt.Printf("Nachteile %2d: Paria %.2f Schaden/Treffer  (Kiesel %.2f)\n", neg, g.bd(b), g.bd(b2))
+		}
+		return
+	}
+	if os.Getenv("MUSTEST") != "" {
+		for id := MUS_MOSS; id < NMUS; id++ {
+			t0 := time.Now()
+			b := music(id)
+			fmt.Printf("track %d: %.0fs, render %v\n", id, float64(len(b))/mixRateF, time.Since(t0).Round(time.Millisecond))
+			f, _ := os.Create(fmt.Sprintf("/tmp/mus%d.wav", id))
+			n := len(b)
+			hdr := []byte("RIFF")
+			le := func(v uint32, k int) {
+				for i := 0; i < k; i++ {
+					hdr = append(hdr, byte(v>>(8*i)))
+				}
+			}
+			le(uint32(36+n*2), 4)
+			hdr = append(hdr, []byte("WAVEfmt ")...)
+			le(16, 4)
+			le(1, 2)
+			le(1, 2)
+			le(uint32(mixRate), 4)
+			le(uint32(mixRate*2), 4)
+			le(2, 2)
+			le(16, 2)
+			hdr = append(hdr, []byte("data")...)
+			le(uint32(n*2), 4)
+			for _, v := range b {
+				le(uint32(uint16(int16(v*30000))), 2)
+			}
+			f.Write(hdr)
+			f.Close()
 		}
 		return
 	}

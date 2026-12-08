@@ -21,6 +21,7 @@ type RunSave struct {
 	Ver         int       `json:"ver"`
 	Floor       int       `json:"floor"`
 	Endless     bool      `json:"endless"`
+	Curse       int       `json:"curse"`
 	Won         bool      `json:"won"`
 	Hearts      int       `json:"hearts"`
 	ExtraHearts int       `json:"extraHearts"`
@@ -45,10 +46,10 @@ type RunSave struct {
 func runSavePath() string { return filepath.Join(filepath.Dir(savePath()), "run.json") }
 
 func (g *Game) saveRun() {
-	if g.tut != nil || g.noRunSave || g.hearts <= 0 {
+	if g.tut != nil || g.noRunSave || g.hearts <= 0 || g.daily {
 		return
 	}
-	r := RunSave{Ver: catalogVersion, Floor: g.floor, Endless: g.endless, Won: g.won, Hearts: g.hearts,
+	r := RunSave{Ver: catalogVersion, Floor: g.floor, Endless: g.endless, Curse: g.curse, Won: g.won, Hearts: g.hearts,
 		ExtraHearts: g.extraHearts, Splitters: g.splitters, Sel: g.sel, TotalScore: g.totalScore,
 		Mined: g.mined, Shots: g.shots, Chests: g.chests, BossKills: g.bossKills, RunTime: g.runTime,
 		Rerolls: g.rerolls, PendBonus: g.pendBonus, ShopDone: g.shopDone, Revived: g.revived, Perm: g.perm[:]}
@@ -93,6 +94,7 @@ func deleteRun(g *Game) {
 
 // continueRun restores the stored run and opens the door selection
 func (g *Game) continueRun(r *RunSave) bool {
+	g.daily = false
 	g.newRun()
 	g.loadout = nil
 	for _, s := range r.Loadout {
@@ -123,6 +125,8 @@ func (g *Game) continueRun(r *RunSave) bool {
 		g.perm[k] = r.Perm[k]
 	}
 	g.floor, g.endless, g.won = r.Floor, r.Endless, r.Won
+	g.curse = r.Curse
+	g.recalc()
 	g.extraHearts, g.splitters = r.ExtraHearts, r.Splitters
 	g.sel = minI(r.Sel, len(g.loadout)-1)
 	g.totalScore, g.mined, g.shots, g.chests = r.TotalScore, r.Mined, r.Shots, r.Chests

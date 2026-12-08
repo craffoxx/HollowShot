@@ -27,9 +27,15 @@ var merchantHello = []string{
 }
 
 func (g *Game) shopPrice(base int) int {
-	f := 1 - 0.03*float64(g.meta.Up["shop"])
+	f := 1 - 0.03*float64(g.ups["shop"])
 	if g.rel(R_HAENDLERBRIEF) {
 		f *= 0.75
+	}
+	if g.dm(DM_GOLD) {
+		f *= 0.7
+	}
+	if g.cu(3) {
+		f *= 1.25
 	}
 	return maxi(1, int(math.Round(float64(base)*f)))
 }
@@ -85,7 +91,7 @@ func (g *Game) rerollCost() int {
 	if g.rs.freeRoll {
 		return 0
 	}
-	return maxi(0, 5+5*g.rerolls-g.meta.Up["reroll"])
+	return maxi(0, 5+5*g.rerolls-g.ups["reroll"])
 }
 
 func (g *Game) reroll() {

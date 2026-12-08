@@ -183,6 +183,24 @@ type Game struct {
 	bannerCol         uint32
 	critFloatT        float64
 	notesOpen         bool
+	daily             bool
+	dailyDay          int
+	dailyMod          int
+	ups               map[string]int
+	achPop            []string
+	achT, achTick     float64
+	lvlT              float64
+	lvlHurt           bool
+	achInit           bool
+	curse             int
+	bossFightT        float64
+	padOn             bool
+	padMx, padMy      int
+	padFx, padFy      float64
+	padAim, padWheel  float64
+	synOn             map[int]bool
+	dmgBy             map[*BallVar]float64
+	path              []pathStep
 	enemies           []*Enemy
 	enemyT            float64
 	arenaWave         int
@@ -281,7 +299,7 @@ func (g *Game) rootBalls() int {
 	return n
 }
 
-func (g *Game) luck() float64 { return 0.15 * float64(g.meta.Up["luck"]) }
+func (g *Game) luck() float64 { return 0.15 * float64(g.ups["luck"]) }
 func (g *Game) act() int      { return (g.floor - 1) / 5 }
 
 func (g *Game) toast(s string, c uint32) {
@@ -293,7 +311,16 @@ func (g *Game) toast(s string, c uint32) {
 
 // ---------------- run setup ----------------
 func (g *Game) newRun() {
-	m := g.meta.Up
+	if g.daily {
+		g.ups = map[string]int{}
+	} else {
+		g.ups = g.meta.Up
+	}
+	m := g.ups
+	g.curse = 0
+	if !g.daily {
+		g.curse = clampi(g.meta.Curse, 0, g.meta.CurseMax)
+	}
 	g.loadout = []Slot{{ballCatalog[B_BASIC], 1}}
 	g.markBall(ballCatalog[B_BASIC])
 	for k := 0; k < minI(m["arsenal"], maxSlots-1); k++ {
@@ -304,6 +331,9 @@ func (g *Game) newRun() {
 	g.perm = [NR]int{}
 	g.extraHearts = 0
 	g.splitters = 15 + 5*m["gold"]
+	if g.cu(3) {
+		g.splitters -= 10
+	}
 	g.shopDone = false
 	g.bonus = [NBON]float64{}
 	g.pendBonus = -1
@@ -319,6 +349,7 @@ func (g *Game) newRun() {
 	g.recalc()
 	g.hearts = g.maxHearts
 	g.mined, g.shots, g.chests, g.bossKills, g.runTime = 0, 0, 0, 0, 0
+	g.dmgBy, g.path = map[*BallVar]float64{}, nil
 	g.won = false
 	g.endless = false
 	g.rerolls = 0
@@ -333,6 +364,8 @@ func (g *Game) loadLevel() {
 	d := g.door
 	g.bi = d.biome
 	lvl := g.floor
+	g.dailySeed(2)
+	g.lvlT, g.lvlHurt, g.bossFightT = 0, false, 0
 	if d.obj == OBJ_BOSS || d.obj == OBJ_ARENA {
 		g.w = genArena(g.bi, lvl)
 	} else if d.obj == OBJ_TUTORIAL {
@@ -385,7 +418,7 @@ func (g *Game) loadLevel() {
 	case OBJ_BOSS, OBJ_TUTORIAL:
 		g.corrStart = 1e9
 	default:
-		g.corrStart = math.Max(15, 50-1.5*float64(lvl))
+		g.corrStart = math.Max(12, 42-1.5*float64(lvl))
 	}
 	g.goldMax = 80 * math.Pow(1.2, math.Min(float64(lvl-1), 20)) * deepGrowth(1.06, maxi(1, lvl-20), 41, 0.03)
 	g.goldHP = g.goldMax
@@ -463,7 +496,9 @@ func (g *Game) levelComplete() {
 		return
 	}
 	g.objDone = true
+	g.path = append(g.path, pathStep{g.door.obj, g.bi, g.lvlT, true})
 	g.relicLevelDone()
+	g.checkAch(EV_LEVEL)
 	playSound(sndClear)
 	g.balls, g.projs, g.hazards = nil, nil, nil
 	g.spark(g.lx, g.ly, cYellow, 30)
@@ -488,7 +523,7 @@ func (g *Game) levelComplete() {
 	}
 	if g.door.obj == OBJ_BOSS {
 		g.bossKills++
-		g.splitters += 3 * g.meta.Up["bounty"]
+		g.splitters += 3 * g.ups["bounty"]
 		g.relicBossKill()
 		g.recalc()
 		g.hearts = g.maxHearts
@@ -498,14 +533,17 @@ func (g *Game) levelComplete() {
 	} else if g.door.elite {
 		g.pendBonus = rand.Intn(NBON)
 	}
-	finalChoice := g.floor == totalLevels && !g.endless
+	if g.daily && g.floor == totalLevels {
+		g.won = true
+	}
+	finalChoice := g.floor == totalLevels && !g.endless && !g.daily
 	if finalChoice {
 		sets = append(sets, cardSet{"DER GIPFEL IST ERREICHT", "Beenden oder in die Unendlichkeit hinabsteigen?", []Card{
 			{title: "Unendlichkeit", sub: "Endlosmodus", desc: "Spiel endlos weiter. Neue Bosse, alle 10 Stufen ein ultimativer Endboss", col: cPurple, ball: -1, apply: func() {
 				g.endless = true
 				// the run up to stage 20 also counts for the normal board
 				if g.meta.Name != "" {
-					lbSubmit(g.meta.Name, g.totalScore, g.floor, false, g.myCC(), g.prof())
+					lbSubmit(g.meta.Name, g.totalScore, g.floor, 0, g.myCC(), g.prof())
 				}
 			}},
 			{title: "Run beenden", sub: "Sieg", desc: "Beende den Run als Sieger (+120 Seelen)", col: cYellow, ball: -1, apply: func() { g.won = true }},
@@ -1025,13 +1063,14 @@ func (g *Game) hurt(msg string) bool {
 	g.hearts--
 	g.lastHurt = msg
 	g.hitStop(0.08)
-	g.invuln = 2 + 0.2*float64(g.meta.Up["invuln"])
+	g.lvlHurt = true
+	g.invuln = 2 + 0.2*float64(g.ups["invuln"])
 	g.relicHurtAfter()
 	g.hurtFlash = 0.5
 	g.shake = 5
 	playSound(sndHurt)
 	g.burst(g.lx, g.ly, 20, cRedL, cRust, 20, 10, 0.7, 3)
-	if g.hearts <= 0 && g.meta.Up["revive"] > 0 && !g.revived {
+	if g.hearts <= 0 && g.ups["revive"] > 0 && !g.revived {
 		g.revived = true
 		g.hearts = minI(2, g.maxHearts)
 		g.invuln = 3
@@ -1143,6 +1182,9 @@ func (g *Game) skipCards() {
 
 func (g *Game) endRun() {
 	deleteRun(g)
+	if g.w != nil && !g.objDone && g.door.obj != OBJ_TUTORIAL {
+		g.path = append(g.path, pathStep{g.door.obj, g.bi, g.lvlT, false})
+	}
 	// souls are scarce: depth and bosses count most, score only with a square root
 	souls := g.floor*3 + g.bossKills*15 + g.chests + int(20*math.Log10(1+g.totalScore/1000))
 	if g.won || g.endless {
@@ -1156,7 +1198,15 @@ func (g *Game) endRun() {
 	if g.rel(R_SEELENKRUG) {
 		souls = int(float64(souls) * 1.3)
 	}
+	souls = int(float64(souls) * g.curseSouls())
+	if g.won && !g.daily && g.curse >= g.meta.CurseMax && g.meta.CurseMax < len(curses) {
+		g.meta.CurseMax = g.curse + 1
+		g.toast(fmt.Sprintf("Fluch-Stufe %d freigeschaltet!", g.meta.CurseMax), 0xc050f0)
+	}
 	g.lastSouls = souls
+	g.stat("souls", souls)
+	g.checkAch(EV_END)
+	g.stat("px", g.mined)
 	g.meta.Souls += souls
 	g.meta.Runs++
 	if g.floor > g.meta.Best {
@@ -1168,9 +1218,13 @@ func (g *Game) endRun() {
 	lb.mu.Lock()
 	lb.submitMsg = ""
 	lb.mu.Unlock()
+	if g.daily && g.meta.DailyDay == g.dailyDay && int(g.totalScore) > g.meta.DailyBest {
+		g.meta.DailyBest = int(g.totalScore)
+		g.saveMeta()
+	}
 	if g.meta.Name != "" {
 		g.lbSent = true
-		lbSubmit(g.meta.Name, g.totalScore, g.floor, g.endless, g.myCC(), g.prof())
+		lbSubmit(g.meta.Name, g.totalScore, g.floor, g.lbBoard(), g.myCC(), g.prof())
 	}
 	g.nameEdit = ""
 	if g.won {
@@ -1223,6 +1277,12 @@ func (g *Game) updatePlay(dt float64) {
 	w := g.w
 	g.time += dt
 	g.runTime += dt
+	g.lvlT += dt
+	g.achTick += dt
+	if g.achTick > 1 {
+		g.achTick = 0
+		g.checkAch(EV_TICK)
+	}
 	g.boomCD -= dt
 	g.goldFlash -= dt
 	g.hurtFlash -= dt
@@ -1571,6 +1631,10 @@ func (g *Game) guardInput() {
 
 func (g *Game) update(dt float64) {
 	g.ttime += dt
+	g.padUpdate(dt)
+	if len(g.achPop) > 0 && g.achT > 0 {
+		g.achT += dt
+	}
 	g.guardInput()
 	nt := g.toasts[:0]
 	for _, t := range g.toasts {

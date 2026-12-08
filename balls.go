@@ -246,9 +246,13 @@ func (g *Game) bd(b *Ball) float64 {
 		d *= 2
 	}
 	if b.sling {
-		d *= 1 + 0.06*float64(g.meta.Up["sling"])
+		d *= 1 + 0.06*float64(g.ups["sling"])
 	}
-	return d * g.relicDmgMul(b)
+	d *= g.relicDmgMul(b)
+	if g.dmgBy != nil {
+		g.dmgBy[v] += d
+	}
+	return d
 }
 
 func (g *Game) spawnBall(sl Slot, x, y, ang float64) *Ball {

@@ -41,6 +41,12 @@ func (g *Game) spawnLevelEnemies() {
 		return
 	}
 	n := minI(g.floor/2, 12)
+	if g.cu(2) {
+		n = minI(g.floor/2+2, 13)
+	}
+	if g.dm(DM_HORDE) {
+		n = minI(g.floor+2, 22)
+	}
 	for k := 0; k < n; k++ {
 		g.spawnEnemy(g.pickEnemyKind(), 25)
 	}
@@ -62,6 +68,9 @@ func (g *Game) pickEnemyKind() int {
 func (g *Game) spawnEnemy(kind int, minD float64) *Enemy {
 	w := g.w
 	hp := 3 * w.hpMult
+	if g.cu(9) {
+		hp *= 2
+	}
 	for tries := 0; tries < 400; tries++ {
 		x, y := 3+rand.Intn(w.W-6), 4+rand.Intn(w.H-8)
 		if math.Hypot(float64(x)-g.lx, float64(y)-g.ly) < minD {
@@ -121,9 +130,9 @@ func (g *Game) updateEnemies(dt float64) {
 			e.st -= dt
 			if dist < 14 && e.st <= 0 {
 				// swoop at the player, then flutter away again
-				sp := 13.0
+				sp := 16.0
 				e.vx, e.vy = dx/dist*sp, dy/dist*sp
-				e.st = 1.6 + rand.Float64()
+				e.st = 1.1 + rand.Float64()
 			} else if e.st < 0.6 {
 				e.ang += (rand.Float64() - 0.5) * 6 * dt
 				e.vx += (math.Cos(e.ang)*5 - e.vx) * 2 * dt
@@ -239,6 +248,7 @@ func (g *Game) damageEnemy(e *Enemy, d float64) bool {
 	g.score += pv
 	g.totalScore += pv
 	g.hitStop(0.035)
+	g.stat("kill", 1)
 	g.addFloat(e.x, e.y-1, "+"+fmtNum(pv), cYellow, false)
 	col := []uint32{0x8a5ab0, 0xb08a6a, 0x7ad05a}[e.kind]
 	g.burst(e.x, e.y, 12, cWhite, col, 18, 0, 0.6, 2)
