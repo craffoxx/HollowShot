@@ -8,13 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Self-update via GitHub releases: at start the game asks GitHub for the
 // newest release; if its tag is newer than gameVersion the title screen
 // offers the update, downloads the new exe next to the old one and swaps it.
 const (
-	gameVersion = "1.14.0-beta"
+	gameVersion = "1.15.0-beta"
 	updRepo     = "craffoxx/Pixelgruft" // "owner/repo" - empty = updates disabled
 )
 
@@ -22,8 +23,11 @@ var upd struct {
 	mu       sync.Mutex
 	latest   string
 	assetURL string
-	state    int // 0 idle, 1 available, 2 downloading, 3 ready, 4 error
+	state    int // 0 idle, 1 available, 2 downloading, 3 ready, 4 error, 5 declined, 6 applying
 	msg      string
+	got      int64
+	total    int64
+	tmp      string
 }
 
 func updCheck() {
@@ -136,71 +140,262 @@ func versionLabel(v string) string {
 	return "v" + v
 }
 
-// updDownload fetches the new exe next to the running one
+// updDownload fetches the new exe into the temp folder (not the game
+// folder: OneDrive or a virus scanner there can block the file), with a
+// progress bar and a stall check
 func updDownload() {
 	upd.mu.Lock()
 	if upd.state != 1 {
 		upd.mu.Unlock()
 		return
 	}
-	upd.state, upd.msg = 2, "Lade Update..."
+	upd.state, upd.msg, upd.got, upd.total = 2, "Lade Update...", 0, 0
 	url := upd.assetURL
 	upd.mu.Unlock()
 	go func() {
-		fail := func(m string) {
-			upd.mu.Lock()
-			upd.state, upd.msg = 4, m
-			upd.mu.Unlock()
-		}
-		exe, err := os.Executable()
-		if err != nil {
-			fail("Update fehlgeschlagen")
-			return
-		}
-		resp, err := httpDownload.Get(url)
-		if err != nil {
-			fail("Download fehlgeschlagen")
-			return
-		}
-		defer resp.Body.Close()
-		tmp := filepath.Join(filepath.Dir(exe), "Hollowshot_update.exe")
-		f, err := os.Create(tmp)
-		if err != nil {
-			fail("Kein Schreibzugriff im Spielordner")
-			return
-		}
-		n, err := io.Copy(f, io.LimitReader(resp.Body, 200<<20))
-		f.Close()
-		if err != nil || n < 1<<20 {
-			os.Remove(tmp)
-			fail("Download unvollständig")
-			return
+		tmp := filepath.Join(os.TempDir(), "Hollowshot_update.exe")
+		var last string
+		for try := 0; try < 3; try++ {
+			if last = updFetch(url, tmp); last == "" {
+				break
+			}
 		}
 		upd.mu.Lock()
-		upd.state, upd.msg = 3, fmt.Sprintf("Update %s geladen - Neustart...", versionLabel(upd.latest))
-		upd.mu.Unlock()
+		defer upd.mu.Unlock()
+		if last != "" {
+			os.Remove(tmp)
+			upd.state, upd.msg = 4, last
+			return
+		}
+		upd.tmp = tmp
+		upd.state, upd.msg = 3, "Update geladen - Neustart..."
 	}()
 }
 
-// renderUpdate: small update panel on the title screen
-func (g *Game) renderUpdate() {
+type progReader struct {
+	r    io.Reader
+	tick chan struct{}
+}
+
+func (p progReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	if n > 0 {
+		upd.mu.Lock()
+		upd.got += int64(n)
+		upd.mu.Unlock()
+		select {
+		case p.tick <- struct{}{}:
+		default:
+		}
+	}
+	return n, err
+}
+
+// updFetch downloads url into tmp, returns "" or a short error for the player
+func updFetch(url, tmp string) string {
 	upd.mu.Lock()
-	st, latest, msg := upd.state, upd.latest, upd.msg
+	upd.got, upd.total = 0, 0
 	upd.mu.Unlock()
-	drawText(6, fbH-12, versionLabel(gameVersion), 0x8aa0a4, 1)
+	resp, err := httpDownload.Get(url)
+	if err != nil {
+		return "Keine Verbindung zu GitHub"
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Sprintf("Server antwortet %d", resp.StatusCode)
+	}
+	upd.mu.Lock()
+	upd.total = resp.ContentLength
+	upd.mu.Unlock()
+	f, err := os.Create(tmp)
+	if err != nil {
+		return "Kein Schreibzugriff: " + filepath.Dir(tmp)
+	}
+	// no data for 15 seconds: give up instead of hanging forever
+	tick, done := make(chan struct{}, 1), make(chan struct{})
+	stalled := false
+	go func() {
+		for {
+			select {
+			case <-tick:
+			case <-done:
+				return
+			case <-time.After(15 * time.Second):
+				stalled = true
+				resp.Body.Close()
+				return
+			}
+		}
+	}()
+	n, err := io.Copy(f, progReader{io.LimitReader(resp.Body, 200<<20), tick})
+	close(done)
+	f.Close()
+	if stalled {
+		return "Download hängt (keine Daten)"
+	}
+	if err != nil {
+		return "Download abgebrochen"
+	}
+	if resp.ContentLength > 0 && n != resp.ContentLength {
+		return "Download unvollständig"
+	}
+	head := make([]byte, 2)
+	r, err := os.Open(tmp)
+	if err != nil {
+		return "Datei blockiert (Virenscanner?)"
+	}
+	r.Read(head)
+	r.Close()
+	if string(head) != "MZ" {
+		return "Download ist keine gültige Exe"
+	}
+	return ""
+}
+
+// updModal: the update question on start, then progress / error / restart.
+// Returns true while it covers the title screen.
+func (g *Game) updModal(mx, my int, click, enter bool) bool {
+	upd.mu.Lock()
+	st, latest, msg, got, total := upd.state, upd.latest, upd.msg, upd.got, upd.total
+	upd.mu.Unlock()
+	if st == 0 || st >= 5 {
+		return false
+	}
+	blendRect(0, 0, fbW, fbH, cBlack, 0.65)
+	w, h := 300, 104
+	x, y := (fbW-w)/2, (fbH-h)/2
+	boxT(x, y, w, h, "UPDATE", cYellow)
+	two := func(a, b string) (bool, bool) {
+		ra := button{x + w/2 - 110, y + h - 26, 100, 16, a}
+		rb := button{x + w/2 + 10, y + h - 26, 100, 16, b}
+		return btn(ra, true), btn(rb, false)
+	}
+	in.mx, in.my, in.lPress = mx, my, click
 	switch st {
 	case 1:
-		if btn(button{fbW - 180, fbH - 28, 172, 16, "UPDATE: " + versionLabel(latest)}, true) {
+		hd, q := updLine(latest)
+		drawTextC(fbW/2, y+18, hd, cWhite, 1)
+		drawTextC(fbW/2, y+34, versionLabel(gameVersion)+"  ->  "+versionLabel(latest), cYellow, 1)
+		drawTextC(fbW/2, y+50, q, cGrey3, 1)
+		yes, no := two("JA", "NEIN")
+		if yes || enter {
 			updDownload()
+		} else if no || in.press[0x1B] {
+			upd.mu.Lock()
+			upd.state = 5
+			upd.mu.Unlock()
 		}
-	case 2, 4:
-		drawText(fbW-8-textW(msg, 1), fbH-22, msg, map[bool]uint32{true: cRedL, false: cWhite}[st == 4], 1)
+	case 2:
+		drawTextC(fbW/2, y+22, msg, cWhite, 1)
+		p := 0.0
+		if total > 0 {
+			p = float64(got) / float64(total)
+		}
+		segBar(x+20, y+42, w-40, 8, p, cYellow, 0)
+		drawTextC(fbW/2, y+60, fmt.Sprintf("%.1f / %.1f MB", float64(got)/1e6, float64(total)/1e6), cGrey3, 1)
 	case 3:
-		drawText(fbW-8-textW(msg, 1), fbH-22, msg, cGreen, 1)
+		drawTextC(fbW/2, y+40, msg, cGreen, 1)
 		g.saveMeta()
 		upd.mu.Lock()
-		upd.state = 5 // only once
+		upd.state = 6
 		upd.mu.Unlock()
 		updApply() // swaps the exe and restarts the game
+	case 4:
+		drawTextC(fbW/2, y+22, "Update fehlgeschlagen:", cRedL, 1)
+		drawTextC(fbW/2, y+38, clip(msg, w-20), cWhite, 1)
+		retry, later := two("ERNEUT", "SPÄTER")
+		if retry {
+			upd.mu.Lock()
+			upd.state = 1
+			upd.mu.Unlock()
+			updDownload()
+		} else if later {
+			upd.mu.Lock()
+			upd.state = 5
+			upd.mu.Unlock()
+		}
 	}
+	return true
+}
+
+// renderUpdate: permanent patch notes box in the bottom right corner;
+// after "Nein" it also offers the update again
+func (g *Game) renderUpdate() {
+	w, h := 196, 118
+	x, y := fbW-w-6, fbH-h-20
+	upd.mu.Lock()
+	st, latest := upd.state, upd.latest
+	upd.mu.Unlock()
+	if st == 5 && btn(button{x, y - 20, w, 16, "UPDATE " + versionLabel(latest) + " LADEN"}, true) {
+		upd.mu.Lock()
+		upd.state = 1
+		upd.mu.Unlock()
+	}
+	hov := inRect(in.mx, in.my, x, y, w, h)
+	col := uint32(0xc8a040)
+	if hov {
+		col = cYellow
+	}
+	boxT(x, y, w, h, "PATCHNOTES "+versionLabel(gameVersion), col)
+	yy := y + 12
+	for _, l := range notesWrapped(w - 14) {
+		if yy > y+h-22 {
+			drawText(x+7, y+h-11, "... klicken für mehr", col, 1)
+			break
+		}
+		drawText(x+7, yy, l, 0xd0d8da, 1)
+		yy += 10
+	}
+	if hov && in.lPress {
+		g.notesOpen = true
+		g.lockInput()
+	}
+}
+
+// notesWrapped: the current version's notes re-wrapped for the small box
+func notesWrapped(width int) []string {
+	if len(changelog) == 0 {
+		return nil
+	}
+	var paras []string
+	for _, l := range changelog[0].lines {
+		if strings.HasPrefix(l, "  ") && len(paras) > 0 {
+			paras[len(paras)-1] += " " + strings.TrimSpace(l)
+		} else {
+			paras = append(paras, l)
+		}
+	}
+	var out []string
+	for _, p := range paras {
+		for i, l := range wrap(p, width-8, 1) {
+			if i == 0 {
+				out = append(out, "· "+l)
+			} else {
+				out = append(out, "  "+l)
+			}
+		}
+	}
+	return out
+}
+
+// updLine: a different greeting for every new version
+func updLine(ver string) (string, string) {
+	lines := [][2]string{
+		{"Aus der Tiefe dringt frisches Gestein!", "Jetzt hinabsteigen?"},
+		{"Die Gruft hat sich verändert...", "Neue Gänge freilegen?"},
+		{"Der Schmied hat neue Kugeln gegossen!", "Ins Gepäck damit?"},
+		{"Etwas regt sich unter deinen Füßen.", "Nachsehen?"},
+		{"Die Bosse haben trainiert. Du auch?", "Update holen?"},
+		{"Ein Bote aus der Oberwelt ist da!", "Sein Paket annehmen?"},
+		{"Frische Pixel, frisch aus dem Fels!", "Jetzt einsammeln?"},
+		{"Die Höhle hat umgebaut.", "Willst du sehen, was neu ist?"},
+		{"Neue Splitter funkeln im Dunkeln!", "Aufheben?"},
+		{"Die Fäulnis hat Konkurrenz bekommen.", "Herausfinden, welche?"},
+	}
+	h := 0
+	for _, c := range ver {
+		h = h*31 + int(c)
+	}
+	l := lines[(h%len(lines)+len(lines))%len(lines)]
+	return l[0], l[1]
 }

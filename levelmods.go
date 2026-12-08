@@ -90,8 +90,8 @@ func (g *Game) levelModStart() {
 			g.objTime *= 0.7
 		}
 	}
-	if d.obj != OBJ_BOSS && d.obj != OBJ_TUTORIAL && g.floor >= 3 && rand.Float64() < 0.5 {
-		g.evT = 20 + rand.Float64()*25
+	if d.obj != OBJ_BOSS && d.obj != OBJ_TUTORIAL && g.floor >= 2 && rand.Float64() < 0.85 {
+		g.evT = 12 + rand.Float64()*20
 		g.evKind = rand.Intn(4)
 	}
 }
@@ -157,6 +157,11 @@ func (g *Game) levelModTick(dt float64) {
 		g.evT -= dt
 		if g.evT <= 0 {
 			g.startEvent(g.evKind)
+			// more events can follow in the same level
+			if rand.Float64() < 0.6 {
+				g.evT = 18 + rand.Float64()*18
+				g.evKind = rand.Intn(4)
+			}
 		}
 	}
 	// unstable ceiling / earthquake: rock falls down near the player
@@ -182,6 +187,7 @@ func (g *Game) startEvent(k int) {
 	w := g.w
 	g.toast(eventNames[k], []uint32{0xc0a070, 0x9fe4ff, cYellow, cPink}[k])
 	g.bannerEv, g.bannerEvT = eventNames[k], 2.5
+	g.bannerCol = []uint32{0xc0a070, 0x9fe4ff, cYellow, cPink}[k]
 	switch k {
 	case EV_QUAKE:
 		g.evQuake = 3.5

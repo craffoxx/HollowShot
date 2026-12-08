@@ -160,6 +160,27 @@ func main() {
 		fmt.Printf("Zeit abgelaufen: Herzen %d -> %d, neue Zeit %.0fs\n", h1, g.hearts, g.objTime)
 		return
 	}
+	if os.Getenv("UPDTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.SeenVer = gameVersion
+		g.st = ST_TITLE
+		g.render()
+		shot("/tmp/upd0.png")
+		updFound("9.0.0-beta", "x")
+		g.render()
+		shot("/tmp/upd1.png")
+		upd.state, upd.got, upd.total = 2, 7e6, 18e6
+		g.render()
+		shot("/tmp/upd2.png")
+		upd.state = 5
+		g.render()
+		shot("/tmp/upd3.png")
+		g.notesOpen = true
+		g.render()
+		shot("/tmp/upd4.png")
+		return
+	}
 	if os.Getenv("TUTTEST") != "" {
 		tutTest()
 		return

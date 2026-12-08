@@ -212,6 +212,7 @@ var (
 	sndPick, sndBoom, sndHurt, sndClear, sndUnlock []float32
 	sndShoot, sndHit, sndBreak, sndZap, sndRoar    []float32
 	sndSelect, sndCoin                             []float32
+	sndGlass, sndSoft                              []float32
 )
 
 func initSounds() {
@@ -221,6 +222,11 @@ func initSounds() {
 		perc(b, 0, 0.03, 6000, 6000, oNoise, 0.06, 80)
 	})
 	sndBreak = sfx(0.08, func(b []float32) { perc(b, 0, 0.08, 3000, 900, oNoise, 0.22, 35) })
+	sndGlass = sfx(0.2, func(b []float32) {
+		perc(b, 0, 0.2, 4200, 2600, oSine, 0.16, 20)
+		perc(b, 0, 0.05, 7000, 7000, oNoise, 0.06, 60)
+	})
+	sndSoft = sfx(0.07, func(b []float32) { perc(b, 0, 0.07, 900, 300, oNoise, 0.25, 40) })
 	sndBoom = sfx(0.6, func(b []float32) {
 		perc(b, 0, 0.6, 900, 120, oNoise, 0.6, 6)
 		perc(b, 0, 0.35, 140, 40, oPulse50, 0.35, 9)

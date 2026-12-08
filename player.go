@@ -139,8 +139,9 @@ func (g *Game) updatePlayer(dt float64) {
 	// the camera follows the miner (middle mouse drag still pans freely)
 	if !g.dragging {
 		k := math.Min(1, dt*7)
-		g.camX += (g.lx - g.camX) * k
-		g.camY += (g.ly - g.camY) * k
+		tx, ty := g.cameraTarget()
+		g.camX += (tx - g.camX) * k
+		g.camY += (ty - g.camY) * k
 	}
 }
 

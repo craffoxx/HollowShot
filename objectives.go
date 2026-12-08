@@ -59,7 +59,7 @@ func (g *Game) goal2Start() {
 	w := g.w
 	switch g.door.obj {
 	case OBJ_ESCAPE:
-		g.objTime = math.Round(timeLimit(g.floor) * 0.8)
+		g.objTime = math.Round(timeLimit(g.floor) * 0.6)
 	case OBJ_RISE:
 		g.lavaY, g.lavaT = float64(w.H-1), -8
 	case OBJ_DRILL:
@@ -77,14 +77,14 @@ func (g *Game) goal2Tick(dt float64) {
 	switch g.door.obj {
 	case OBJ_ESCAPE:
 		g.modT += dt
-		if g.modT > 3.0 {
+		if g.modT > 2.0 {
 			g.modT = 0
 			g.dropNearPlayer()
 		}
 		g.shake = math.Max(g.shake, 0.6)
 	case OBJ_RISE:
 		g.lavaT += dt
-		step := 120.0 / float64(w.H) // the whole height in about 2 minutes
+		step := 50.0 / float64(w.H) // the whole height in under a minute
 		for g.lavaT >= step {
 			g.lavaT -= step
 			y := int(g.lavaY) - 1
@@ -153,7 +153,7 @@ func (g *Game) goal2Tick(dt float64) {
 		for dy := -2; dy <= 2; dy++ {
 			for dx := -2; dx <= 2; dx++ {
 				if w.in(x+dx, y-2+dy) && w.mat[w.idx(x+dx, y-2+dy)] == CORRUPT {
-					g.drillHP -= 1.5
+					g.drillHP -= 3
 				}
 			}
 		}
@@ -164,8 +164,8 @@ func (g *Game) goal2Tick(dt float64) {
 	case OBJ_HEART:
 		// the heart heals itself if you leave it alone
 		g.heartT += dt
-		if g.heartT > 3.5 {
-			g.heartT = 2
+		if g.heartT > 2.5 {
+			g.heartT = 1.6
 			for _, i := range w.heartCells {
 				if w.mat[i] == EMPTY {
 					w.mat[i] = HEARTC

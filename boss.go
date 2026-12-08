@@ -236,6 +236,7 @@ func (g *Game) hitPart(part int, amt float64) {
 		return
 	}
 	amt *= 1 + g.mods.boss
+	g.bossDmgAcc += amt
 	if part >= 1000 {
 		i := part - 1000
 		if i < len(b.mins) {
@@ -310,6 +311,8 @@ func (g *Game) killBoss() {
 		return
 	}
 	b.dead = true
+	g.hitStop(0.15)
+	g.slowmo = 1.2
 	d := bossDefs[b.kind]
 	g.explode(b.x, b.y, b.r+3, 0, d.col)
 	for _, s := range b.segs {
@@ -553,10 +556,11 @@ func (g *Game) updateBoss(dt float64) {
 		g.killBoss()
 		return
 	}
-	// early bosses are calmer: 75% pace for the first boss, full pace from the fourth
-	spdMul := 0.75 + 0.25*math.Min(float64(b.tier), 3)/3
-	if b.ult && b.tier < 4 {
-		spdMul *= 0.85
+	// pace grows with every boss; melee bosses are noticeably faster
+	spdMul := 0.95 + 0.4*math.Min(float64(b.tier), 4)/4
+	switch b.arch {
+	case A_BEAST, A_WORM, A_SLIME, A_EYE, A_HANDS:
+		spdMul *= 1.3
 	}
 	if b.slow > 0 {
 		spdMul *= 0.4
@@ -594,6 +598,7 @@ func (g *Game) updateBoss(dt float64) {
 		if trig {
 			b.phase = 1
 			b.roar = 1.4
+			g.hitStop(0.12)
 			b.mode, b.st, b.dashN, b.dashing = 0, 0, 0, false
 			b.castA = -1
 			g.shake = 7
@@ -793,7 +798,7 @@ func (g *Game) updateAbilities(b *Boss, dt, sm float64) {
 	if len(b.abil) == 0 || b.chanStorm > 0 || b.dashN > 0 {
 		return
 	}
-	cd := math.Max(1.3, 3.4*math.Pow(0.965, float64(b.tier))) * (1 - 0.25*float64(b.phase))
+	cd := math.Max(0.9, 2.5*math.Pow(0.96, float64(b.tier))) * (1 - 0.25*float64(b.phase))
 	if b.enrageT > 0 {
 		cd *= 0.6
 	}

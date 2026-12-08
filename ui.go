@@ -356,6 +356,7 @@ func (g *Game) renderPlay() {
 		g.drawBall(b)
 	}
 	g.drawEnemies()
+	g.drawFloats()
 	// objective pointer
 	if tx, ty, ok := g.target(); ok {
 		gsx, gsy := g.w2s(tx, ty)
@@ -745,7 +746,12 @@ func (g *Game) renderHUD() {
 		by += 11
 	}
 	if g.bannerEvT > 0 {
-		drawTextC(fbW/2, 120, g.bannerEv, cWhite, 3)
+		bc := g.bannerCol
+		if bc == 0 {
+			bc = cWhite
+		}
+		drawTextC(fbW/2+2, 122, g.bannerEv, cBlack, 3)
+		drawTextC(fbW/2, 120, g.bannerEv, bc, 3)
 	}
 	if n := g.negCache; n > 0 {
 		drawSprite(8, by+3, sprSkull, 1, 0)
@@ -1156,6 +1162,10 @@ func (g *Game) updateMenus(dt float64) {
 				return
 			}
 		}
+		if in.press[0x58] && g.skippable() {
+			g.skipCards()
+			return
+		}
 	case ST_PAUSE:
 		if in.press[0x1B] || g.pressed(ACT_PAUSE) {
 			g.st = ST_PLAY
@@ -1287,14 +1297,17 @@ func (g *Game) scanlines() {
 }
 
 func (g *Game) renderTitle() {
-	if g.changelogPending() {
-		// the title stays visible but inert while the update popup is open
+	if upd.state >= 1 && upd.state <= 4 || g.notesOpen || g.changelogPending() {
+		// the title stays visible but inert while a popup is open
 		mx, my, click := in.mx, in.my, in.lPress
 		enter := in.press[0x0D]
 		in.mx, in.my, in.lPress = -999, -999, false
 		in.press[0x0D], in.press[0x20] = false, false
 		defer func() {
 			in.mx, in.my = mx, my
+			if g.updModal(mx, my, click, enter) {
+				return
+			}
 			g.renderChangelog(mx, my, click, enter)
 		}()
 	}
@@ -1726,6 +1739,20 @@ func (g *Game) renderCards() {
 		if hov && in.lPress {
 			g.pickCard(k)
 			return
+		}
+	}
+	if g.skippable() {
+		bw, by := 120, minI(y0+ch+8, fbH-22)
+		bx := fbW/2 - bw/2
+		hov := inRect(in.mx, in.my, bx, by, bw, 18)
+		col := uint32(cGrey2)
+		if hov {
+			col = cWhite
+		}
+		box(bx, by, bw, 18, col)
+		drawTextC(fbW/2, by+5, "ÜBERSPRINGEN [X]", col, 1)
+		if hov && in.lPress {
+			g.skipCards()
 		}
 	}
 }

@@ -8,6 +8,18 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.15.0-beta", []string{
+		"Härter: Bosse bewegen sich und greifen deutlich schneller an,",
+		"  Nahkampf-Bosse (Bestie, Wurm, Schleim, Koloss, Auge) am meisten.",
+		"Mehr Zufallsereignisse ab Stufe 2, oft mehrere pro Level.",
+		"Lava steigt doppelt so schnell, Flucht und Herz sind strenger,",
+		"  mehr Gegner in Höhle und Arena.",
+		"Spielgefühl: Treffer-Stopp, Zeitlupe beim Bosstod, fliegende",
+		"  Zahlen, Kombo-Ansagen, Material-Sounds, Kamera schaut voraus.",
+		"Artefakt-Auswahl kann übersprungen werden (Knopf oder X).",
+		"Neuer Updater: Frage beim Start, Ladebalken, kein Hängen mehr.",
+		"  Patchnotes stehen jetzt dauerhaft unten rechts.",
+	}},
 	{"1.14.0-beta", []string{
 		"Bestenliste getrennt: \"Bis Stufe 20\" und \"Endlos\" (je Top 25).",
 		"  Wer bei Stufe 20 weiterspielt, steht mit diesem Stand auch in",
@@ -128,6 +140,10 @@ func (g *Game) changelogPending() bool {
 // renderChangelog draws the popup over the title screen
 func (g *Game) renderChangelog(mx, my int, click, enter bool) {
 	lines := changelogLines(g.meta.SeenVer)
+	title := "UPDATE INSTALLIERT"
+	if g.notesOpen {
+		lines, title = changelogLines(changelog[minI(2, len(changelog)-1)].ver), "PATCHNOTES"
+	}
 	if len(lines) > 22 {
 		lines = append(lines[:21], "...")
 	}
@@ -135,7 +151,7 @@ func (g *Game) renderChangelog(mx, my int, click, enter bool) {
 	w := 470
 	h := 50 + len(lines)*11
 	x, y := (fbW-w)/2, (fbH-h)/2
-	boxT(x, y, w, h, "UPDATE INSTALLIERT", cYellow)
+	boxT(x, y, w, h, title, cYellow)
 	yy := y + 14
 	for _, l := range lines {
 		if strings.HasPrefix(l, "@") {
@@ -153,7 +169,8 @@ func (g *Game) renderChangelog(mx, my int, click, enter bool) {
 	}
 	box(bx, by, 100, 16, c)
 	drawTextC(bx+50, by+4, "OK", c, 1)
-	if (hov && click) || enter {
+	if (hov && click) || enter || (g.notesOpen && in.press[0x1B]) {
+		g.notesOpen = false
 		g.meta.SeenVer = gameVersion
 		g.saveMeta()
 		g.lockInput()

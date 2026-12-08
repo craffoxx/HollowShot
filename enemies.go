@@ -40,7 +40,7 @@ func (g *Game) spawnLevelEnemies() {
 		g.nextWave()
 		return
 	}
-	n := minI(g.floor/3, 9)
+	n := minI(g.floor/2, 12)
 	for k := 0; k < n; k++ {
 		g.spawnEnemy(g.pickEnemyKind(), 25)
 	}
@@ -98,7 +98,7 @@ func (g *Game) updateEnemies(dt float64) {
 	// a new enemy now and then (not in the arena, that has waves)
 	if g.door.obj != OBJ_ARENA && g.door.obj != OBJ_BOSS && g.door.obj != OBJ_VAULT && g.floor >= 3 {
 		g.enemyT += dt
-		if g.enemyT > 30 && len(g.enemies) < 12 {
+		if g.enemyT > 20 && len(g.enemies) < 15 {
 			g.enemyT = 0
 			g.spawnEnemy(g.pickEnemyKind(), 30)
 		}
@@ -238,6 +238,8 @@ func (g *Game) damageEnemy(e *Enemy, d float64) bool {
 	pv := 30 * g.mult * (1 + g.mods.points) * g.depthV * g.modValMul()
 	g.score += pv
 	g.totalScore += pv
+	g.hitStop(0.035)
+	g.addFloat(e.x, e.y-1, "+"+fmtNum(pv), cYellow, false)
 	col := []uint32{0x8a5ab0, 0xb08a6a, 0x7ad05a}[e.kind]
 	g.burst(e.x, e.y, 12, cWhite, col, 18, 0, 0.6, 2)
 	if rand.Float64() < 0.25 {
@@ -294,7 +296,7 @@ func (g *Game) enemyAreaDamage(x, y, r, d float64) {
 
 func (g *Game) nextWave() {
 	g.arenaWave++
-	n := 2 + g.arenaWave*2 + g.floor/5
+	n := 3 + g.arenaWave*3 + g.floor/4
 	for k := 0; k < n; k++ {
 		kind := []int{EN_BAT, EN_SLIME}[rand.Intn(2)]
 		if g.arenaWave == 3 && k == 0 {
@@ -303,7 +305,7 @@ func (g *Game) nextWave() {
 		g.spawnEnemy(kind, 12)
 	}
 	g.toast(fmt.Sprintf("Welle %d von 3!", g.arenaWave), cRedL)
-	g.bannerEv, g.bannerEvT = fmt.Sprintf("WELLE %d", g.arenaWave), 1.8
+	g.bannerEv, g.bannerEvT, g.bannerCol = fmt.Sprintf("WELLE %d", g.arenaWave), 1.8, cRedL
 }
 
 func (g *Game) drawEnemies() {

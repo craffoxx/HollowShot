@@ -175,6 +175,14 @@ type Game struct {
 	drillStuck        bool
 	heartT            float64
 	crumble           []crumbleCell
+	hitstop, slowmo   float64
+	bossDmgAcc        float64
+	bossDmgT          float64
+	floats            []floatText
+	comboCallAt       float64
+	bannerCol         uint32
+	critFloatT        float64
+	notesOpen         bool
 	enemies           []*Enemy
 	enemyT            float64
 	arenaWave         int
@@ -638,6 +646,10 @@ func (g *Game) damage(i int, amt float64) {
 	if c := g.mods.crit + g.critAdd; c > 0 && rand.Float64() < c {
 		amt *= 3
 		g.relicCrit(i)
+		if g.critFloatT < g.time {
+			g.critFloatT = g.time + 0.15
+			g.addFloat(float64(i%w.W)+0.5, float64(i/w.W), "KRIT!", cOrange, false)
+		}
 	}
 	if m == HEARTC {
 		g.heartT = 0 // the heart only heals while you leave it alone
@@ -686,7 +698,7 @@ func (g *Game) destroy(i int) {
 	g.relicDestroy(i, int(m), wasPoisoned)
 	g.biomeDestroy(i, m)
 	g.objDestroy(i, m)
-	playSoundV(sndBreak, 0.5, 0.8+rand.Float64()*0.5)
+	breakSound(m)
 	if len(g.parts) < 1400 && rand.Float64() < 0.4*partMul(g) {
 		a := rand.Float64() * 6.283
 		g.parts = append(g.parts, Part{float64(x) + 0.5, float64(y) + 0.5, math.Cos(a) * 8, -4 - rand.Float64()*10, 0.8, 0.8, 40, 3, tx[0], tx[2]})
@@ -796,6 +808,9 @@ func (g *Game) explode(x, y, r, d float64, c uint32) {
 	g.burst(x, y, 10, cYellow, cRedL, r*9, 10, 0.45, 3)
 	g.burst(x, y, 5, cGrey3, cGrey1, r*3, -6, 0.9, 4)
 	g.shake = math.Min(g.shake+0.8, 4)
+	if r >= 2.5 {
+		g.hitStop(0.03)
+	}
 	if g.boomCD <= 0 {
 		playSound(sndBoom)
 		g.boomCD = 0.25
@@ -1009,6 +1024,7 @@ func (g *Game) hurt(msg string) bool {
 	}
 	g.hearts--
 	g.lastHurt = msg
+	g.hitStop(0.08)
 	g.invuln = 2 + 0.2*float64(g.meta.Up["invuln"])
 	g.relicHurtAfter()
 	g.hurtFlash = 0.5
@@ -1101,6 +1117,25 @@ func (g *Game) pickCard(k int) {
 		g.swapAfter = after
 		return
 	}
+	if after != nil {
+		after()
+	}
+}
+
+func (g *Game) skippable() bool {
+	for _, c := range g.cards {
+		if c.art != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (g *Game) skipCards() {
+	after := g.afterCards
+	g.cards, g.afterCards = nil, nil
+	g.st = ST_PLAY
+	playSound(sndSelect)
 	if after != nil {
 		after()
 	}
@@ -1547,7 +1582,10 @@ func (g *Game) update(dt float64) {
 	g.toasts = nt
 	switch g.st {
 	case ST_PLAY:
-		g.updatePlay(dt)
+		if d := g.feelDt(dt); d > 0 {
+			g.updatePlay(d)
+		}
+		g.updateFeel(dt)
 	default:
 		g.updateMenus(dt)
 	}
