@@ -160,6 +160,9 @@ type Game struct {
 	gravDir           int
 	dug               []int
 	screeT, portalCD  float64
+	fossilT           float64
+	fossilDone        bool
+	fossilBroken      bool
 	noRunSave         bool
 	slingNow          bool
 	pendShots         []pendShot
@@ -329,6 +332,7 @@ func (g *Game) loadLevel() {
 	w := g.w
 	g.balls, g.parts, g.lines, g.rings, g.projs, g.hazards = nil, nil, nil, nil, nil, nil
 	g.falls, g.gravDir, g.gravT, g.bioT, g.dug = nil, 0, 10, 0, nil
+	g.fossilDone, g.fossilBroken = false, false
 	g.pendD, g.pendX = nil, nil
 	g.boss = nil
 	g.objDone = false

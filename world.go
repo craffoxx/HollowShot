@@ -38,6 +38,7 @@ const (
 	SWITCH
 	GAS
 	SAND
+	FOSSIL
 	NMAT
 )
 
@@ -84,6 +85,7 @@ var mats = [NMAT]MatDef{
 	SWITCH:    {"Schalter", 1, 10, rgb(255, 220, 60), 0, true, false},
 	GAS:       {"Gasblase", 1, 2, rgb(160, 230, 110), 0.9, false, true},
 	SAND:      {"Geröll", 1, 1, rgb(180, 150, 110), 0, false, true},
+	FOSSIL:    {"Fossil", 3, 5, rgb(236, 226, 196), 0, false, false},
 }
 
 type Spec struct {
@@ -135,6 +137,8 @@ type World struct {
 	sx, sy   int
 	nests    int
 	portals  []portal
+	fossil   bool
+	shape    int
 	nestPos  [][2]int
 	runePos  [][2]int
 	chestPos [][2]int
@@ -238,6 +242,10 @@ func genWorld(bi, lvl, W, H, obj int, elite bool) *World {
 			}
 			w.mat[i] = m
 		}
+	}
+	if obj >= 0 && obj != OBJ_TUTORIAL {
+		w.shape = pickShape(obj)
+		shapeWorld(w, w.shape)
 	}
 	// launch chamber
 	w.sx, w.sy = W/2, 9
@@ -408,6 +416,7 @@ func genWorld(bi, lvl, W, H, obj int, elite bool) *World {
 	}
 	decorateBiome(w, bi)
 	decorateObjects(w, lvl)
+	decorateRooms(w)
 	return w
 }
 
@@ -499,6 +508,7 @@ var matTex = [NMAT][3]uint32{
 	SWITCH:    tri(0xfff6b0, 0xffd83a, 0x8a6a10),
 	GAS:       tri(0xe0ffc0, 0xa0e070, 0x5a8a3a),
 	SAND:      tri(0xd8c098, 0xb0966e, 0x7a6448),
+	FOSSIL:    tri(0xfff8e0, 0xe8dcb8, 0xa89a70),
 }
 
 // 4x4 cell patterns: 0 base, 1 light, 2 dark
@@ -514,4 +524,4 @@ var patterns = [][4]string{
 }
 
 var matPat = [NMAT]int{BEDROCK: 2, DIRT: 1, STONE: 3, HARD: 2, ORE: 5, CRYSTAL: 4, WOOD: 6, MUSH: 1, ICE: 4, MAGMA: 2,
-	OBSID: 4, CORRUPT: 7, UPGRADE: 5, CHEST: 6, CHESTCORE: 5, GOLDEN: 4, CURSE: 7, MOSS: 1, BONE: 3, NEST: 7, BONUS: 4, SHARD: 4, BLOOM: 5, BUMPER: 5, ICICLE: 4, LAVA: 7, BARREL: 3, DOORW: 3, SWITCH: 5, GAS: 1, SAND: 1}
+	OBSID: 4, CORRUPT: 7, UPGRADE: 5, CHEST: 6, CHESTCORE: 5, GOLDEN: 4, CURSE: 7, MOSS: 1, BONE: 3, NEST: 7, BONUS: 4, SHARD: 4, BLOOM: 5, BUMPER: 5, ICICLE: 4, LAVA: 7, BARREL: 3, DOORW: 3, SWITCH: 5, GAS: 1, SAND: 1, FOSSIL: 3}

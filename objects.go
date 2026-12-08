@@ -168,6 +168,11 @@ func (g *Game) objDestroy(i int, m uint8) {
 			}
 			g.burst(x, y, 6, 0xc8ff9a, 0x6aa040, 8, -5, 0.8, 2)
 		}
+	case FOSSIL:
+		if !g.fossilBroken && !g.fossilDone {
+			g.fossilBroken = true
+			g.toast("Das Fossil ist beschädigt!", cGrey3)
+		}
 	case SWITCH:
 		n := 0
 		for j, mm := range w.mat {

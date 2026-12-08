@@ -8,6 +8,13 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.10.0-beta", []string{
+		"Neue Ebenen-Formen: Tiefer Schacht, Säulenhalle, Labyrinth,",
+		"  Schwebende Inseln und Klüfte (steht im Banner beim Levelstart).",
+		"Sonderräume in der Höhle: Kristalldom, Ruine mit Fallen-Altar,",
+		"  verlassenes Bergwerk mit Erzloren und ein Fossil -",
+		"  lege es komplett frei, ohne es zu treffen: +30 Splitter.",
+	}},
 	{"1.9.0-beta", []string{
 		"Neue Höhlen-Objekte in allen Biomen:",
 		"  Sprengfässer: gewaltige Explosion - nicht danebenstehen!",

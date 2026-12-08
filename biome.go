@@ -104,6 +104,11 @@ func (g *Game) biomeTick(dt float64) {
 		g.lx, g.ly = x, y
 		g.portalCD = 1.5
 	}
+	g.fossilT += dt
+	if g.fossilT > 1 {
+		g.fossilT = 0
+		g.fossilCheck()
+	}
 	g.bioT += dt
 	switch g.bi {
 	case BI_MOSS:

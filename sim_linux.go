@@ -355,6 +355,39 @@ func main() {
 		fmt.Println("mixer ok, voices", len(voices), "near-clip samples", clip)
 		return
 	}
+	if os.Getenv("SHAPETEST") != "" {
+		resizeFB(640, 380)
+		for sh := 0; sh < len(shapeNames); sh++ {
+			rand.Seed(int64(300 + sh))
+			forceShape = sh
+			g := newGame()
+			g.meta.TutDone, g.meta.Runs = true, 5
+			g.newRun()
+			g.floor = 12
+			g.door = Door{obj: OBJ_EXIT, biome: sh % len(biomes), reward: R_SHARDS, reward2: -1}
+			g.loadLevel()
+			w := g.w
+			fillRect(0, 0, fbW, fbH, cBlack)
+			sc := math.Min(float64(fbW)/float64(w.W), float64(fbH-20)/float64(w.H))
+			for y := 0; y < w.H; y++ {
+				for x := 0; x < w.W; x++ {
+					m := w.mat[w.idx(x, y)]
+					c := uint32(0x101418)
+					if m != EMPTY {
+						c = w.tex[m][1]
+					}
+					fillRect(int(float64(x)*sc), 20+int(float64(y)*sc), int(sc+1), int(sc+1), c)
+				}
+			}
+			for _, p := range w.portals {
+				fillCircle(p.x*sc, 20+p.y*sc, 3, p.col)
+			}
+			drawText(4, 4, fmt.Sprintf("%s  %dx%d  Fossil:%v", shapeNames[sh], w.W, w.H, w.fossil), cWhite, 1)
+			shot(fmt.Sprintf("/tmp/shape%d.png", sh))
+			fmt.Println(shapeNames[sh], "Pixel", g.levelPixels(), "Ziel", g.objNeed)
+		}
+		return
+	}
 	if os.Getenv("OBJTEST") != "" {
 		resizeFB(640, 380)
 		for k := 0; k < 4; k++ {

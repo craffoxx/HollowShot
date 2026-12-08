@@ -815,6 +815,9 @@ func (g *Game) renderHUD() {
 				pv = fmtNum(g.depthV)
 			}
 			t3 = fmt.Sprintf("Feld %dx%d  ·  %s Pixel  ·  Pixelwert x", g.w.W, g.w.H, fmtNum(float64(g.levelPixels()))) + pv
+			if g.w.shape > 0 {
+				t3 = shapeNames[g.w.shape] + "  ·  " + t3
+			}
 		}
 		t4 := ""
 		if g.door.obj != OBJ_BOSS && g.door.obj != OBJ_TUTORIAL && g.bi < len(biomeRule) {

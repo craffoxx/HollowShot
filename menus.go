@@ -130,6 +130,7 @@ var matInfo = []struct {
 	{BARREL, "Sprengfass: explodiert gewaltig - nicht danebenstehen!"},
 	{GAS, "Gasblase: setzt Giftgas frei, explodiert bei Feuer."},
 	{SAND, "Geröll: stürzt herunter, wenn man es untergräbt."},
+	{FOSSIL, "Fossil: komplett freilegen, ohne es zu treffen = 30 Splitter."},
 	{SWITCH, "Schalter: öffnet die Steintüren einer Schatzkammer."},
 	{DOORW, "Steintür: unzerstörbar, nur ein Schalter öffnet sie."},
 	{CORRUPT, "Fäulnis: wächst, kriecht auf dich zu, kostet Herzen."},
