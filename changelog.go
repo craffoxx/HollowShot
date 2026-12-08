@@ -8,6 +8,16 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.17.0-beta", []string{
+		"Kugel-Meisterschaft: Schaden mit einer Kugelart gibt Sterne,",
+		"  jeder Stern dauerhaft +4% Schaden für diese Art.",
+		"Neuer Sammlungs-Tab \"Statistik\" mit allen Lebenszeit-Werten.",
+		"Nach dem Run: \"NOCHMAL [R]\" startet sofort neu.",
+		"Härter: Pfeilfallen im Fels ab Stufe 6, Elite-Gegner (rot,",
+		"  schneller, zäher, mehr Beute), Tiefenfluch alle 10 Endlos-Stufen.",
+		"Demo-Modus: 30 s ohne Eingabe im Titel und ein Bot spielt vor.",
+		"Feinschliff: Erfolgs-Popup verdeckt nichts mehr, kürzere Tabs.",
+	}},
 	{"1.16.0-beta", []string{
 		"Tages-Run: gleiche Welt und Regel für alle, eigene Liste \"HEUTE\".",
 		"45 Erfolge mit Titeln und Rahmenfarben (Sammlung > Erfolge).",

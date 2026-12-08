@@ -139,7 +139,7 @@ func lbGet(board int) ([]lbEntry, error) {
 // lbSubmit sends the result of a run in the background
 func lbSubmit(name string, score float64, stage int, board int, cc string, look *Profile) {
 	name = cleanName(name)
-	if name == "" || score < 1 {
+	if name == "" || score < 1 || demoMode {
 		return
 	}
 	sc := int(math.Min(score, 2147483647))

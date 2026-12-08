@@ -126,7 +126,10 @@ func setMouse(lp uintptr) {
 	y := int(int16((lp >> 16) & 0xffff))
 	in.mx = x / scale
 	in.my = y / scale
+	realMx, realMy = x, y
 }
+
+var realMx, realMy int
 
 func wndProc(h, msg, wp, lp uintptr) uintptr {
 	switch msg {
@@ -140,8 +143,13 @@ func wndProc(h, msg, wp, lp uintptr) uintptr {
 	case 0x0014: // WM_ERASEBKGND
 		return 1
 	case 0x0200:
+		ox, oy := realMx, realMy
 		setMouse(lp)
+		if realMx != ox || realMy != oy {
+			userInput++
+		}
 	case 0x0201:
+		userInput++
 		setMouse(lp)
 		in.l, in.lPress = true, true
 		pSetCapture.Call(h)
@@ -151,6 +159,7 @@ func wndProc(h, msg, wp, lp uintptr) uintptr {
 			pReleaseCapture.Call()
 		}
 	case 0x0204:
+		userInput++
 		setMouse(lp)
 		in.r, in.rPress = true, true
 	case 0x0205:
@@ -173,6 +182,7 @@ func wndProc(h, msg, wp, lp uintptr) uintptr {
 		}
 		return 0
 	case 0x0100, 0x0104:
+		userInput++
 		k := wp & 0xff
 		if !in.keys[k] {
 			in.press[k] = true

@@ -201,6 +201,10 @@ type Game struct {
 	synOn             map[int]bool
 	dmgBy             map[*BallVar]float64
 	path              []pathStep
+	traps             []Trap
+	demo              *demoState
+	idleT             float64
+	idleIn            int
 	enemies           []*Enemy
 	enemyT            float64
 	arenaWave         int
@@ -443,6 +447,11 @@ func (g *Game) loadLevel() {
 	g.goal2Start()
 	g.relicLevelStart()
 	g.levelModStart()
+	g.placeTraps()
+	if dc := g.depthCurse(); dc > 0 && g.floor%10 == 1 {
+		g.bannerEv, g.bannerEvT, g.bannerCol = "TIEFENFLUCH "+roman(dc), 3, 0xc050f0
+		g.toast(fmt.Sprintf("Tiefenfluch %s: Bosse +%d%% Leben, Gegner schneller", roman(dc), 15*dc), 0xc050f0)
+	}
 	g.spawnLevelEnemies()
 	if d.obj == OBJ_ARENA {
 		g.corrStart = 1e9
@@ -1205,6 +1214,13 @@ func (g *Game) endRun() {
 	}
 	g.lastSouls = souls
 	g.stat("souls", souls)
+	g.stat("time", int(g.runTime))
+	g.stat("shots", g.shots)
+	g.stat("chests", g.chests)
+	if g.daily {
+		g.stat("daily", 1)
+	}
+	g.gainMastery()
 	g.checkAch(EV_END)
 	g.stat("px", g.mined)
 	g.meta.Souls += souls
@@ -1297,6 +1313,7 @@ func (g *Game) updatePlay(dt float64) {
 		}
 		g.bannerEvT -= dt
 		g.updateEnemies(dt)
+		g.updateTraps(dt)
 	}
 	g.banner -= dt
 	for k := range g.bonus {
@@ -1632,6 +1649,9 @@ func (g *Game) guardInput() {
 func (g *Game) update(dt float64) {
 	g.ttime += dt
 	g.padUpdate(dt)
+	if g.demoTick(dt) {
+		return
+	}
 	if len(g.achPop) > 0 && g.achT > 0 {
 		g.achT += dt
 	}

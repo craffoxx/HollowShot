@@ -356,6 +356,7 @@ func (g *Game) renderPlay() {
 		g.drawBall(b)
 	}
 	g.drawEnemies()
+	g.drawTraps()
 	g.drawFloats()
 	// objective pointer
 	if tx, ty, ok := g.target(); ok {
@@ -1211,6 +1212,10 @@ func (g *Game) updateMenus(dt float64) {
 }
 
 func (g *Game) render() {
+	if g.demo != nil {
+		g.renderDemo()
+		return
+	}
 	defer g.drawLockBar()
 	defer g.drawPadCursor()
 	defer g.drawAchPop(0)
@@ -1469,7 +1474,7 @@ func (g *Game) renderShop() {
 	}
 	drawSprite(fbW/2-textW(s, 1)/2-12, 32, sprSkull, 1, 0)
 	drawTextC(fbW/2, 32, s, cWhite, 1)
-	drawTextC(fbW/2, 42, fmt.Sprintf("Fortschritt %d/%d  ·  %d%%", done, all, done*100/maxi(all, 1)), cGrey2, 1)
+	drawTextC(fbW/2, 42, fmt.Sprintf("Fortschritt %d/%d  ·  %d%%", done, all, done*100/maxi(all, 1)), cGrey3, 1)
 	// category tabs
 	tw := (fbW - 20 - 4*4) / len(metaCats)
 	for c, name := range metaCats {
@@ -1646,8 +1651,11 @@ func (g *Game) renderEnd() {
 	s := fmt.Sprintf("+%d Seelen", g.lastSouls)
 	drawSprite(fbW/2-textW(s, 2)/2-14, 256, sprSkull, 2, 0)
 	drawText(fbW/2-textW(s, 2)/2+4, 256, s, cWhite, 2)
-	if btn(button{fbW/2 - 66, 322, 132, 16, "WEITER"}, true) || (in.press[0x0D] && g.meta.Name != "") {
+	if btn(button{fbW/2 - 136, 322, 132, 16, "ZUM TITEL"}, true) || (in.press[0x0D] && g.meta.Name != "") {
 		g.st = ST_TITLE
+	}
+	if btn(button{fbW/2 + 4, 322, 132, 16, "NOCHMAL [R]"}, false) || (in.press[0x52] && g.meta.Name != "") {
+		g.restartRun()
 	}
 }
 

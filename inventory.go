@@ -53,6 +53,7 @@ func (g *Game) recalc() {
 	}
 	g.recalcRelics()
 	g.applySynergies()
+	g.applyMastery()
 	g.maxHearts = maxi(1, 3+m["heart"]+g.extraHearts+g.mods.hearts)
 	if g.rel(R_SCHICKSALSMASKE) || g.dm(DM_GLASS) {
 		g.maxHearts = 1

@@ -46,6 +46,9 @@ type RunSave struct {
 func runSavePath() string { return filepath.Join(filepath.Dir(savePath()), "run.json") }
 
 func (g *Game) saveRun() {
+	if demoMode {
+		return
+	}
 	if g.tut != nil || g.noRunSave || g.hearts <= 0 || g.daily {
 		return
 	}
@@ -88,6 +91,9 @@ func loadRunInfo() *RunSave {
 }
 
 func deleteRun(g *Game) {
+	if demoMode {
+		return
+	}
 	os.Remove(runSavePath())
 	g.runSaved = nil
 }

@@ -28,6 +28,7 @@ type Meta struct {
 	Stat       map[string]int  `json:"stats"`
 	Title      string          `json:"title"`
 	Syn        map[string]bool `json:"synergies"`
+	Mast       map[string]int  `json:"mastery"`
 	Curse      int             `json:"curse"`
 	CurseMax   int             `json:"curseMax"`
 	Frame      uint32          `json:"frame"`
@@ -94,6 +95,9 @@ func (g *Game) loadMeta() {
 const catalogVersion = 3
 
 func (g *Game) saveMeta() {
+	if demoMode {
+		return
+	}
 	p := savePath()
 	os.MkdirAll(filepath.Dir(p), 0755)
 	b, _ := json.MarshalIndent(g.meta, "", "  ")

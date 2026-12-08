@@ -26,6 +26,7 @@ type Enemy struct {
 	dead         bool
 	seg          [][2]float64
 	ang          float64
+	elite        bool
 }
 
 // spawnLevelEnemies: a few enemies per level, more in deeper levels
@@ -80,7 +81,10 @@ func (g *Game) spawnEnemy(kind int, minD float64) *Enemy {
 		if (kind == EN_WORM) != (m != EMPTY) || m == BEDROCK || (m != EMPTY && mats[m].special) {
 			continue
 		}
-		e := &Enemy{kind: kind, x: float64(x) + 0.5, y: float64(y) + 0.5, ang: rand.Float64() * 6.283}
+		e := &Enemy{kind: kind, x: float64(x) + 0.5, y: float64(y) + 0.5, ang: rand.Float64() * 6.283, elite: g.eliteRoll()}
+		if e.elite {
+			hp *= 3
+		}
 		switch kind {
 		case EN_BAT:
 			e.hp, e.r = hp, 0.9
@@ -117,9 +121,14 @@ func (g *Game) updateEnemies(dt float64) {
 		return w.in(ix, iy) && w.mat[w.idx(ix, iy)] == EMPTY
 	}
 	alive := g.enemies[:0]
+	dt0 := dt
 	for _, e := range g.enemies {
 		if e.dead {
 			continue
+		}
+		dt = dt0 * (1 + 0.06*float64(g.depthCurse()))
+		if e.elite {
+			dt *= 1.35
 		}
 		e.t += dt
 		e.hurtT -= dt
@@ -245,6 +254,10 @@ func (g *Game) damageEnemy(e *Enemy, d float64) bool {
 	}
 	e.dead = true
 	pv := 30 * g.mult * (1 + g.mods.points) * g.depthV * g.modValMul()
+	if e.elite {
+		pv *= 3
+		g.splitters += 4
+	}
 	g.score += pv
 	g.totalScore += pv
 	g.hitStop(0.035)
@@ -326,6 +339,10 @@ func (g *Game) drawEnemies() {
 		}
 		sx, sy := g.w2s(e.x, e.y)
 		flash := e.hurtT > 0
+		if e.elite {
+			gr := math.Max(4, 1.5*z) + math.Sin(g.time*8)*1.2
+			blendCircle(sx, sy, gr, cRedL, 0.35)
+		}
 		switch e.kind {
 		case EN_BAT:
 			r := math.Max(3, 1.0*z)

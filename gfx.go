@@ -274,3 +274,17 @@ func wrap(s string, maxw, sc int) []string {
 }
 
 func inRect(x, y, rx, ry, rw, rh int) bool { return x >= rx && y >= ry && x < rx+rw && y < ry+rh }
+
+func blendCircle(cx, cy, r float64, c uint32, a float64) {
+	x0, x1 := maxi(0, int(math.Floor(cx-r))), minI(fbW-1, int(math.Ceil(cx+r)))
+	y0, y1 := maxi(0, int(math.Floor(cy-r))), minI(fbH-1, int(math.Ceil(cy+r)))
+	r2 := r * r
+	for y := y0; y <= y1; y++ {
+		for x := x0; x <= x1; x++ {
+			dx, dy := float64(x)+0.5-cx, float64(y)+0.5-cy
+			if dx*dx+dy*dy <= r2 {
+				fb[y*fbW+x] = mix(fb[y*fbW+x], c, a)
+			}
+		}
+	}
+}

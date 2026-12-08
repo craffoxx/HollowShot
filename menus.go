@@ -50,6 +50,7 @@ const (
 	BOOK_BOSSES
 	BOOK_SYN
 	BOOK_ACH
+	BOOK_STATS
 )
 
 func (g *Game) openBook(tab int, ret State) {
@@ -237,8 +238,8 @@ func (g *Game) renderBook() {
 	}
 	bx, by, bw, bh := 10, 10, fbW-20, fbH-20
 	box(bx, by, bw, bh, 0)
-	tabs := []string{"TUTORIAL", "PIXEL", "KUGELN", "ARTEFAKTE", "BESTIARIUM", "SYNERGIEN", "ERFOLGE"}
-	tw := (bw - 120) / len(tabs)
+	tabs := []string{"HILFE", "PIXEL", "KUGELN", "ARTEFAKTE", "BOSSE", "SYNERGIEN", "ERFOLGE", "STATISTIK"}
+	tw := (bw - 112) / len(tabs)
 	for k, t := range tabs {
 		x := bx + 10 + k*tw
 		hov := inRect(in.mx, in.my, x, by+8, tw-6, 15)
@@ -382,6 +383,9 @@ func (g *Game) renderBook() {
 	}
 	if g.bookTab == BOOK_BOSSES {
 		pages = g.renderBestiary(bx, cy, bw, ch, tip)
+	}
+	if g.bookTab == BOOK_STATS {
+		g.renderStatsPage(bx, cy, bw, ch, tip)
 	}
 	if g.bookTab == BOOK_SYN {
 		g.renderSynPage(bx, cy, bw, ch, tip)

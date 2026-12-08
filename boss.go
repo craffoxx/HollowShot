@@ -152,6 +152,7 @@ func (g *Game) spawnBoss() {
 	if g.cu(1) {
 		hp *= 1.25
 	}
+	hp *= 1 + 0.15*float64(g.depthCurse())
 	b := &Boss{kind: k, arch: d.arch, tier: tier, ult: d.ult, x: float64(w.gx) + 0.5, y: float64(w.gy) + 0.5,
 		r: r, baseR: r, hp: hp, max: hp, intro: introLen, castA: -1, lastAb: -1,
 		timeLeft: 120 + 8*math.Min(float64(tier), 10) + 4*float64(g.ups["bosstime"]), abil: d.abil, abT: 2.5, ulT: 10}

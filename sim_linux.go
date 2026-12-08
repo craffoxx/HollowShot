@@ -284,6 +284,98 @@ func main() {
 		}
 		return
 	}
+	if os.Getenv("TRAPTEST") != "" {
+		resizeFB(640, 380)
+		tot, el, en := 0, 0, 0
+		for k := 0; k < 10; k++ {
+			g := newGame()
+			g.newRun()
+			g.floor = 7
+			g.offerDoors()
+			g.pickDoor(1)
+			for f := 0; f < 60; f++ {
+				g.update(1.0 / 60)
+			}
+			tot += len(g.traps)
+			for _, e := range g.enemies {
+				en++
+				if e.elite {
+					el++
+				}
+			}
+			if k == 0 {
+				g.zoom = 4
+				g.render()
+				shot("/tmp/trap.png")
+			}
+			deleteRun(g)
+		}
+		fmt.Println("fallen/level", float64(tot)/10, "gegner", en, "elite", el)
+		return
+	}
+	if os.Getenv("DEMOTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.SeenVer = gameVersion
+		g.st = ST_TITLE
+		for f := 0; f < 60*31; f++ {
+			g.update(1.0 / 60)
+			in.endFrame()
+		}
+		fmt.Println("demo läuft:", g.demo != nil)
+		for f := 0; f < 60*90 && g.demo != nil; f++ {
+			g.update(1.0 / 60)
+			in.endFrame()
+		}
+		g.render()
+		shot("/tmp/demo.png")
+		fmt.Println("stufe", g.demo.g.floor, "st", g.demo.g.st, "lauf gespeichert?", loadRunInfo() != nil)
+		userInput++
+		g.update(1.0 / 60)
+		fmt.Println("nach Taste beendet:", g.demo == nil, "st", g.st)
+		return
+	}
+	if os.Getenv("SWEEP") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.SeenVer = gameVersion
+		g.meta.Name = "Craffox"
+		g.meta.CurseMax = 3
+		g.meta.Stat = map[string]int{"kill": 321, "boss": 12, "px": 2500000, "time": 40000}
+		g.meta.Mast = map[string]int{"0": 900, "8": 200, "7": 1200}
+		shots := []string{}
+		snap := func(n string) {
+			g.render()
+			p := "/tmp/sw_" + n + ".png"
+			shot(p)
+			shots = append(shots, p)
+		}
+		g.st = ST_TITLE
+		snap("title")
+		g.openLeaderboard()
+		lb.tab = 2
+		snap("lb")
+		g.openBook(BOOK_STATS, ST_TITLE)
+		snap("stats")
+		g.st = ST_SHOP
+		snap("shop")
+		g.daily = false
+		g.newRun()
+		g.pickDoor(0)
+		for f := 0; f < 30; f++ {
+			g.update(1.0 / 60)
+		}
+		g.showCards("ARTEFAKT", "Wähle eins", g.artCards(3, 0), nil)
+		snap("cards")
+		g.skipCards()
+		g.st = ST_PAUSE
+		snap("pause")
+		g.openSettings(ST_TITLE)
+		snap("settings")
+		deleteRun(g)
+		fmt.Println(strings.Join(shots, " "))
+		return
+	}
 	if os.Getenv("UPDTEST") != "" {
 		resizeFB(640, 380)
 		g := newGame()

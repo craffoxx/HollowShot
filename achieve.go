@@ -94,7 +94,7 @@ func (g *Game) achDone(id string) bool { return g.meta.Ach[id] }
 
 // checkAch runs all locked achievements against an event
 func (g *Game) checkAch(ev int) {
-	if g.tut != nil {
+	if g.tut != nil || demoMode {
 		return
 	}
 	if g.meta.Ach == nil {
@@ -134,19 +134,20 @@ func (g *Game) drawAchPop(dt float64) {
 	t := g.achT
 	w := maxi(170, textW(g.achPop[0], 1)+24)
 	x := fbW/2 - w/2
-	y := 4
+	y := 50
 	if t < 0.3 {
-		y = int(-30 + t/0.3*34)
+		y = int(16 + t/0.3*34)
 	} else if t > 3.2 {
-		y = int(4 - (t-3.2)/0.3*34)
+		y = int(50 - (t-3.2)/0.3*34)
+	}
+	if t > 3.5 {
+		g.achPop, g.achT = g.achPop[1:], 0
+		return
 	}
 	fillRect(x, y, w, 28, 0x101010)
 	box(x, y, w, 28, cYellow)
 	drawTextC(fbW/2, y+5, "ERFOLG FREIGESCHALTET", cYellow, 1)
 	drawTextC(fbW/2, y+16, g.achPop[0], cWhite, 1)
-	if t > 3.5 {
-		g.achPop, g.achT = g.achPop[1:], 0
-	}
 }
 
 // renderAchPage: book tab with all achievements; click to equip title/frame
