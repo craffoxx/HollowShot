@@ -1,7 +1,7 @@
 1 ICON "hollowshot.ico"
 1 VERSIONINFO
-FILEVERSION 1,20,2,0
-PRODUCTVERSION 1,20,2,0
+FILEVERSION 1,20,3,0
+PRODUCTVERSION 1,20,3,0
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -9,8 +9,8 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "Hollowshot"
       VALUE "ProductName", "Hollowshot"
-      VALUE "FileVersion", "1.20.2 Beta"
-      VALUE "ProductVersion", "1.20.2 Beta"
+      VALUE "FileVersion", "1.20.3 Beta"
+      VALUE "ProductVersion", "1.20.3 Beta"
       VALUE "OriginalFilename", "Hollowshot.exe"
     END
   END

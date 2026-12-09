@@ -373,6 +373,10 @@ func (g *Game) renderDev() bool {
 				g.recalc()
 			}
 		}
+		if g.devBtn(col(2), cy+72, bw, "Fluch-Stufen zurücksetzen") {
+			g.meta.Curse, g.meta.CurseMax = 0, 0
+			g.saveMeta()
+		}
 		if g.devBtn(col(2), cy, bw, "Tutorial zurücksetzen") {
 			g.meta.TutDone = false
 			g.saveMeta()
