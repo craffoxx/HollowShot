@@ -54,8 +54,18 @@ var skinSets = []SkinSet{
 			a.set(7, 0, iceL)
 			a.set(5, -1, iceL)
 			a.set(5, 1, gem)
+			// facets on the crown, sparkling gem
+			for fx := 6; fx <= 15; fx += 2 {
+				a.fine(fx, 2, cWhite)
+				a.fine(fx+1, 3, 0x7ab8d8)
+			}
+			a.fine(6, 0, cWhite)
+			a.fine(10, 0, cWhite)
+			a.fine(14, 0, cWhite)
+			a.fine(10, -2, cWhite)
+			a.fine(11, 2, 0x8ac0ff)
 			if int(t*3)%4 == 0 {
-				a.set(4, 1, cWhite) // glint
+				a.fine(10, 3, cWhite) // glint
 			}
 		},
 		top: func(a avatar, t float64) {
@@ -69,11 +79,34 @@ var skinSets = []SkinSet{
 				a.set(5, y, fur)
 			}
 			a.set(4, 9, 0xe8c040)
+			// fur texture, snowflake emblem, embroidery
+			for fx := 6; fx <= 15; fx++ {
+				if fx%2 == 0 {
+					a.fine(fx, 15, 0xc8d8ea)
+				}
+			}
+			a.fine(13, 16, cWhite)
+			a.fine(12, 17, cWhite)
+			a.fine(14, 17, cWhite)
+			a.fine(13, 17, 0x9fe4ff)
+			a.fine(13, 18, cWhite)
+			a.fine(7, 17, 0x5a82c8)
+			a.fine(7, 19, 0x5a82c8)
+			a.fine(8, 18, 0xe8c040)
+			a.fine(9, 18, 0xe8c040)
+			for fx := 6; fx <= 15; fx += 3 {
+				a.fine(fx, 21, 0x9fc0e8)
+			}
 		},
 		pants: 0x2a3a62, boots: 0xe4eef8,
 		legs: func(a avatar, t float64) {
 			for x := 0; x <= 10; x++ {
+				if a.cellIs(x, 12, 0x2a3a62) {
+					a.fine(2*x+1, 24, 0x4a5a8a) // snowflake stitch on the trousers
+				}
 				if c, ok := a[[2]int{x, 13}]; ok && c == 0xe4eef8 {
+					a.fine(2*x, 25, cWhite)
+					a.fine(2*x+1, 26, 0xc8d8ea)
 					a.set(x, 12, 0xc8d8ea) // fur cuff
 					break
 				}
@@ -97,6 +130,11 @@ var skinSets = []SkinSet{
 			if int(t*4)%3 == 0 {
 				a.set(0, 4-beat, cWhite)
 			}
+			// facet lines in the crystals
+			for _, c := range [][2]int{{2, 6}, {1, 5 - beat}, {0, 4 - beat}, {2, 8}, {1, 7 - beat}} {
+				a.fine(2*c[0], 2*c[1], cWhite)
+				a.fine(2*c[0]+1, 2*c[1]+1, 0x6aa8d0)
+			}
 		},
 		sling: [2]uint32{0x9fd8ee, 0xe4f8ff}, topC: 0x3a62a8,
 	},
@@ -112,6 +150,15 @@ var skinSets = []SkinSet{
 			a.set(8, 0, ember)
 			a.set(9, -1, ember)
 			a.set(5, 0, emberGlow(t))
+			// rivets, glowing horn tips, visor rim
+			for _, fx := range []int{7, 11, 15} {
+				a.fine(fx, 1, 0x8a8488)
+			}
+			a.fine(2, -2, 0xffd060)
+			a.fine(19, -2, 0xffd060)
+			for fx := 4; fx <= 17; fx++ {
+				a.fine(fx, 3, 0x2a2428)
+			}
 		},
 		top: func(a avatar, t float64) {
 			obs, obsL := uint32(0x2a2428), uint32(0x4a4048)
@@ -123,12 +170,29 @@ var skinSets = []SkinSet{
 			a.set(6, 9, emberGlow(t+0.5))
 			a.row(10, 3, 7, 0x6a4424)
 			a.set(5, 10, 0xe8c040)
+			// glowing cracks between the obsidian plates, plate edges
+			g1, g2 := emberGlow(t), emberGlow(t+1.3)
+			a.fine(8, 16, g1)
+			a.fine(9, 17, g1)
+			a.fine(9, 18, g2)
+			a.fine(13, 17, g2)
+			a.fine(12, 18, g1)
+			a.fine(13, 19, g2)
+			for fx := 6; fx <= 15; fx++ {
+				a.fine(fx, 16, map[bool]uint32{true: 0x5a5058, false: 0x2a2428}[fx%3 == 0])
+			}
+			a.fine(10, 21, 0xffe080)
 		},
 		pants: 0x3a3034, boots: 0x5a2a1a,
 		legs: func(a avatar, t float64) {
 			for x := 0; x <= 10; x++ {
 				if c, ok := a[[2]int{x, 13}]; ok && c == 0x5a2a1a {
 					a.set(x, 13, emberGlow(t+float64(x)))
+					a.fine(2*x, 26, 0x3a1a10)
+					a.fine(2*x+1, 25, 0xffd060)
+				}
+				if a.cellIs(x, 12, 0x3a3034) {
+					a.fine(2*x, 25, 0x5a4a50) // soot smudge
 				}
 			}
 		},
@@ -140,6 +204,11 @@ var skinSets = []SkinSet{
 			a.set(1, 9, emberGlow(t))
 			a.set(2, 9, emberGlow(t+0.3))
 			a.set(1, 5, 0x5a5458) // chimney
+			for fy := 13; fy <= 21; fy += 2 {
+				a.fine(2, fy, 0x2a2428) // grill
+				a.fine(5, fy, 0x2a2428)
+			}
+			a.fine(3, 19, 0xffe080)
 			if int(t*5)%2 == 0 {
 				a.set(1, 3, 0x8a8a8a)
 			} else {

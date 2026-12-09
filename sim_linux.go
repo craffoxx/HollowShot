@@ -848,6 +848,19 @@ func main() {
 		p := defaultProfile()
 		drawAvatar(80, 170, 10, &p, 0, false, false, 1)
 		drawAvatar(250, 170, 10, &p, 0, true, false, 1)
+		if os.Getenv("FLIPTEST") == "2" {
+			fillRect(0, 0, fbW, fbH, 0x1a2024)
+			for k, id := range []int{1, 2} {
+				q := defaultProfile()
+				for s := 0; s < NSK; s++ {
+					*q.skinPtr(s) = id
+				}
+				drawAvatar(70+k*140, 175, 9, &q, 0, false, false, 1.4)
+			}
+			q := defaultProfile()
+			q.Hair, q.Hat, q.Beard = 7, 1, 0
+			drawAvatar(350, 175, 9, &q, 0, false, false, 1.4)
+		}
 		shot("/tmp/flip.png")
 		a := cachedAvatar(&p, 0, false, 1, true)
 		for y := -2; y < 14; y++ {

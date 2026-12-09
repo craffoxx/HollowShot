@@ -135,6 +135,17 @@ type avatar map[[2]int]uint32
 
 func (a avatar) set(x, y int, c uint32) { a[[2]int{x, y}] = c }
 
+// fine detail pixels in half-cell resolution (x2), drawn after smoothing.
+// They are stored in the same map with an offset so the cache keeps them.
+const fineOff = 500
+
+func (a avatar) fine(fx, fy int, c uint32) { a[[2]int{fx + fineOff, fy + fineOff}] = c }
+
+func isFine(k [2]int) bool { return k[0] >= fineOff/2 }
+
+// cellIs: the cell exists and has colour c
+func (a avatar) cellIs(x, y int, c uint32) bool { v, ok := a[[2]int{x, y}]; return ok && v == c }
+
 // fillRow sets pixels x0..x1 on row y
 func (a avatar) row(y, x0, x1 int, c uint32) {
 	for x := x0; x <= x1; x++ {
@@ -510,7 +521,129 @@ func buildAvatar(p *Profile, frame int, t float64) avatar {
 		a.set(7, 0, 0xe8e0c0)
 		a.set(8, -1, 0xe8e0c0)
 	}
+	avDetails(a, p, frame, rc, skin, hair, top, pants, boots, eye, blink)
 	return a
+}
+
+// avDetails: fine pixels at half-cell size - eyes with whites and lashes,
+// brows, a smile, hair shine, folds, buttons, belt, soles
+func avDetails(a avatar, p *Profile, frame, rc int, skin, hair, top, pants, boots, eye uint32, blink bool) {
+	skinD := shade(skin, -38)
+	helm := p.Hat%len(hatNames) == 11 && p.SkHat == 0
+	face := !helm && rc != 6 && rc != 9
+	if face {
+		// eyes look forward: white on the inner side, pupil and lash
+		if e := p.Eyes % len(eyeNames); (e == 0 || e == 1 || e == 7) && !blink {
+			dark := mix(eye, 0x1e1a26, 0.6)
+			for _, ex := range []int{5, 7} {
+				if !a.cellIs(ex, 4, eye) {
+					continue
+				}
+				fx := 2 * ex
+				a.fine(fx, 7, 0xf4f0ea)
+				a.fine(fx, 8, 0xf4f0ea)
+				a.fine(fx+1, 6, dark)
+				a.fine(fx+1, 7, eye)
+				a.fine(fx+1, 8, dark)
+				a.fine(fx+1, 9, eye)
+				if e != 1 {
+					a.fine(fx, 6, skin)
+					a.fine(fx, 9, skin)
+				}
+			}
+		}
+		// brows on skin or hair
+		browC := shade(hair, -45)
+		if p.Hair%len(hairNames) == 0 {
+			browC = shade(skin, -60)
+		}
+		for _, ex := range []int{5, 7} {
+			if a.cellIs(ex, 2, skin) || a.cellIs(ex, 2, hair) {
+				a.fine(2*ex, 5, browC)
+				a.fine(2*ex+1, 5, browC)
+			}
+		}
+		// small smile instead of a block mouth (if no beard covers it)
+		if b := p.Beard % len(beardNames); b == 0 || b == 1 || b == 3 {
+			if a.cellIs(6, 6, shade(skin, -55)) {
+				a.set(6, 6, skin)
+			}
+			mc := shade(skin, -70)
+			a.fine(11, 12, mc)
+			a.fine(12, 13, mc)
+			a.fine(13, 13, mc)
+			a.fine(14, 12, mc)
+		}
+		a.fine(16, 9, shade(skin, -22))           // nose
+		a.fine(17, 11, mix(skin, 0xff7070, 0.35)) // blush
+		if a.cellIs(2, 4, skin) {
+			a.fine(5, 8, skinD) // ear
+			a.fine(5, 9, skinD)
+		}
+	}
+	// hair shine and strands
+	if p.Hair%len(hairNames) != 0 && rc != 10 {
+		for x := 1; x <= 8; x++ {
+			for y := -1; y <= 2; y++ {
+				if a.cellIs(x, y, hair) {
+					if (x+y)%2 == 0 {
+						a.fine(2*x, 2*y, mix(hair, cWhite, 0.3))
+					}
+					a.fine(2*x+1, 2*y+1, shade(hair, -30))
+				}
+			}
+		}
+	}
+	// clothes (only the editor clothes, skins bring their own details)
+	if p.SkTop == 0 {
+		tp := p.Top % len(topNames)
+		fold := shade(top, -28)
+		if tp != 2 && tp != 1 {
+			a.fine(9, 14, fold) // V collar
+			a.fine(10, 15, fold)
+			a.fine(11, 15, fold)
+			a.fine(12, 14, fold)
+			a.fine(7, 18, fold) // folds
+			a.fine(14, 18, fold)
+		}
+		if tp == 0 || tp == 7 {
+			bc := mix(top, cWhite, 0.55)
+			a.fine(10, 17, bc)
+			a.fine(10, 19, bc)
+		}
+		if tp == 4 {
+			a.fine(11, 16, 0x5a5a6a)
+			a.fine(11, 18, 0x5a5a6a)
+		}
+		if tp == 0 || tp == 5 || tp == 7 {
+			for fx := 6; fx <= 15; fx++ {
+				a.fine(fx, 20, 0x4a3222)
+			}
+			a.fine(10, 20, 0xe8c040)
+			a.fine(11, 20, 0xe8c040)
+		}
+		if tp == 2 { // armour rivets
+			a.fine(7, 17, 0xe8e8f0)
+			a.fine(14, 17, 0xe8e8f0)
+		}
+	}
+	// legs: knees and soles
+	for x := 0; x <= 10; x++ {
+		if a.cellIs(x, 12, pants) && p.SkPants == 0 {
+			a.fine(2*x, 24, shade(pants, 18))
+		}
+		if a.cellIs(x, 13, boots) {
+			a.fine(2*x, 27, shade(boots, -40))
+			a.fine(2*x+1, 27, shade(boots, -40))
+			a.fine(2*x, 26, mix(boots, cWhite, 0.3))
+		}
+	}
+	// hand: knuckle line
+	for y := 10; y <= 11; y++ {
+		if a.cellIs(8, y, skin) {
+			a.fine(17, 2*y+1, skinD)
+		}
+	}
 }
 
 // soft: takes the edge off loud colours (a little greyer and darker)
@@ -539,6 +672,9 @@ func drawAvatarA(cx, footY, u int, p *Profile, frame int, flip bool, flying bool
 	if u < 2 {
 		// tiny: plain blocks with a black ring
 		for k := range a {
+			if isFine(k) {
+				continue
+			}
 			for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
 				n := [2]int{k[0] + d[0], k[1] + d[1]}
 				if _, ok := a[n]; !ok {
@@ -547,7 +683,9 @@ func drawAvatarA(cx, footY, u int, p *Profile, frame int, flip bool, flying bool
 			}
 		}
 		for k, c := range a {
-			fillRect(px(k[0]), y0+k[1]*u, u, u, c)
+			if !isFine(k) {
+				fillRect(px(k[0]), y0+k[1]*u, u, u, c)
+			}
 		}
 		return
 	}
@@ -604,6 +742,9 @@ func smoothAvatar(key string, a avatar, flip bool) avGrid {
 	}
 	minX, minY, maxX, maxY := 99, 99, -99, -99
 	for k := range a {
+		if isFine(k) {
+			continue
+		}
 		minX, maxX = minI(minX, k[0]), maxi(maxX, k[0])
 		minY, maxY = minI(minY, k[1]), maxi(maxY, k[1])
 	}
@@ -616,6 +757,9 @@ func smoothAvatar(key string, a avatar, flip bool) avGrid {
 		src[y] = make([]uint32, W)
 	}
 	for k, c := range a {
+		if isFine(k) {
+			continue
+		}
 		x := k[0]
 		if flip {
 			x = 9 - x
@@ -682,6 +826,23 @@ func smoothAvatar(key string, a avatar, flip bool) avGrid {
 	x0 := minX
 	if flip {
 		x0 = 9 - maxX
+	}
+	// fine details on top (only inside the sprite, never on the outline)
+	for k, c := range a {
+		if !isFine(k) {
+			continue
+		}
+		fx, fy := k[0]-fineOff, k[1]-fineOff
+		if flip {
+			fx = 19 - fx
+		}
+		gx, gy := fx-2*x0, fy-2*minY
+		if gy < 0 || gy >= len(out) || gx < 0 || gx >= len(out[gy]) {
+			continue
+		}
+		if v := out[gy][gx]; v != 0 && v != outline {
+			out[gy][gx] = set | c
+		}
 	}
 	r := avGrid{x0, minY, out}
 	if len(avSmooth) > 300 {
@@ -1014,6 +1175,10 @@ func shadeAvatar(a avatar) avatar {
 	out := avatar{}
 	same := func(x, y int, c uint32) bool { v, ok := a[[2]int{x, y}]; return ok && v == c }
 	for k, c := range a {
+		if isFine(k) {
+			out[k] = c
+			continue
+		}
 		x, y := k[0], k[1]
 		up, dn := same(x, y-1, c), same(x, y+1, c)
 		lf, rt := same(x-1, y, c), same(x+1, y, c)

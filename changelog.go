@@ -8,6 +8,14 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.26.1-beta", []string{
+		"Mehr Details an der Figur: Augen mit Weiß und Pupille,",
+		"  Augenbrauen, Lächeln, Nase, Ohr, glänzende Haarsträhnen,",
+		"  Kragen, Knöpfe, Gürtel mit Schnalle, Falten und Stiefelsohlen.",
+		"Skins detailreicher: Frostkönig mit Kristallfacetten, Pelz,",
+		"  Schneeflocken-Wappen; Glutschmied mit Nieten, glühenden",
+		"  Rissen und Ofengitter.",
+	}},
 	{"1.26.0-beta", []string{
 		"NEU: Skin-Automat im Hauptmenü (unter deinem Charakter)!",
 		"  Jeden Monat ein neues Skin-Set, nur im Automaten erhältlich.",
