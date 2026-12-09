@@ -8,12 +8,14 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
-	{"1.24.1-beta", []string{
+	{"1.24.2-beta", []string{
 		"Türkarten besser lesbar: hellere Schrift, Abzeichen mit dunklem",
 		"  Hintergrund statt dunkler Schrift auf Farbe.",
 		"Lebendige Höhlen werden auf der Karte jetzt auch erklärt.",
 		"Eine Tür hat nur noch entweder eine Ebenen-Regel oder eine",
 		"  lebendige Höhle, nicht beides.",
+		"Bildschirmwackeln deutlich reduziert (abschaltbar bleibt es",
+		"  weiterhin in den Einstellungen).",
 	}},
 	{"1.24.0-beta", []string{
 		"Artefakte im Kugel-Look: Sie schweben auf einer runden,",

@@ -125,7 +125,8 @@ var matDetail = [NMAT]int{BEDROCK: DET_ROCK, DIRT: DET_SOFT, STONE: DET_ROCK, HA
 func (g *Game) renderWorld() {
 	w := g.w
 	z := g.zoom
-	sh := g.shake
+	// shake is kept gentle: capped and scaled down
+	sh := math.Min(g.shake, 5) * 0.4
 	if !g.set.Shake {
 		sh = 0
 	}
