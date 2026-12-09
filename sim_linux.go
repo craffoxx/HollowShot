@@ -824,6 +824,100 @@ func main() {
 		shot("/tmp/reso.png")
 		return
 	}
+	if os.Getenv("STARTSHOT") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.TutDone, g.meta.Runs, g.meta.SeenVer = true, 5, gameVersion
+		g.meta.Curse = 3
+		g.newRun()
+		g.floor = 7
+		g.door = Door{obj: OBJ_DEFEND, biome: 1, reward: R_SHARDS, reward2: -1, dyn: DYN_WIND}
+		g.loadLevel()
+		g.st = ST_PLAY
+		for f := 0; f < 40; f++ {
+			g.update(1.0 / 60)
+		}
+		g.render()
+		shot("/tmp/start.png")
+		return
+	}
+	if os.Getenv("FLIPTEST") != "" {
+		resizeFB(400, 200)
+		newGame()
+		fillRect(0, 0, fbW, fbH, 0x1a2024)
+		p := defaultProfile()
+		drawAvatar(80, 170, 10, &p, 0, false, false, 1)
+		drawAvatar(250, 170, 10, &p, 0, true, false, 1)
+		shot("/tmp/flip.png")
+		a := cachedAvatar(&p, 0, false, 1, true)
+		for y := -2; y < 14; y++ {
+			l := ""
+			for x := -2; x < 11; x++ {
+				if c, ok := a[[2]int{x, y}]; ok {
+					l += fmt.Sprintf("%06x ", c)
+				} else {
+					l += "...... "
+				}
+			}
+			fmt.Println(l)
+		}
+		return
+	}
+	if os.Getenv("SLOTTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.Runs, g.meta.SeenVer, g.meta.TutDone = 5, gameVersion, true
+		g.meta.Tokens = 40
+		g.st = ST_TITLE
+		g.render()
+		shot("/tmp/s_title.png")
+		g.st = ST_SLOTS
+		g.render()
+		shot("/tmp/s_slot0.png")
+		souls0 := g.meta.Souls
+		wins := 0
+		for spin := 0; spin < 30; spin++ {
+			g.slotSpin()
+			for f := 0; g.slot.spinning && f < 400; f++ {
+				g.ttime += 1.0 / 60
+				g.render()
+				if spin == 0 && f == 60 {
+					shot("/tmp/s_slot1.png")
+				}
+			}
+			if g.slot.prize < NSK {
+				wins++
+			}
+		}
+		g.render()
+		shot("/tmp/s_slot2.png")
+		own := 0
+		for s := 0; s < NSK; s++ {
+			if g.ownsSkin(currentSkinSet().id, s) {
+				own++
+			}
+		}
+		fmt.Println("token left", g.meta.Tokens, "part rolls", wins, "owned", own, "souls +", g.meta.Souls-souls0)
+		p := g.prof()
+		for s := 0; s < NSK; s++ {
+			*p.skinPtr(s) = currentSkinSet().id
+		}
+		g.st = ST_PROFILE
+		g.render()
+		shot("/tmp/s_prof.png")
+		// token drops
+		n := 0
+		for k := 0; k < 2000; k++ {
+			g.floor = 5
+			t0 := g.meta.Tokens
+			g.tokenDrop()
+			if g.meta.Tokens > t0 {
+				n++
+			}
+		}
+		fmt.Println("drop rate", float64(n)/2000)
+		return
+	}
 	if os.Getenv("AVSHEET") != "" {
 		resizeFB(640, 380)
 		newGame()

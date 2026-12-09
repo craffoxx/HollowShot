@@ -207,8 +207,12 @@ func (g *Game) drawPlayer(sx, sy float64) {
 	for _, sd := range []float64{-1, 1} {
 		fx, fy := hx+math.Cos(pa)*float64(u)*1.5*sd, hy+math.Sin(pa)*float64(u)*1.5*sd
 		tx, ty := fx+math.Cos(a)*float64(u)*1.5, fy+math.Sin(a)*float64(u)*1.5
-		thick(int(hx), int(hy), int(fx), int(fy), u, 0x6a4424)
-		thick(int(fx), int(fy), int(tx), int(ty), u, 0x6a4424)
+		fork, tip := uint32(0x6a4424), uint32(0x6a4424)
+		if s := p.skinOf(SK_SLING); s != nil {
+			fork, tip = s.sling[0], s.sling[1]
+		}
+		thick(int(hx), int(hy), int(fx), int(fy), u, fork)
+		thick(int(fx), int(fy), int(tx), int(ty), u, tip)
 	}
 	ballSprite(hx+math.Cos(a)*float64(u), hy+math.Sin(a)*float64(u), math.Max(1.5, float64(u)*0.9), g.selColor())
 	// lamp glow in front of the helmet

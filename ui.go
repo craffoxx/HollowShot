@@ -992,26 +992,65 @@ func (g *Game) renderHUD() {
 		if g.door.obj != OBJ_BOSS && g.door.obj != OBJ_TUTORIAL && g.bi < len(biomeRule) {
 			t4 = biomes[g.bi].name + ": " + biomeRule[g.bi]
 		}
-		bw := maxi(maxi(maxi(textW(t1, 3), textW(t2, 1)), textW(t3, 1)), textW(t4, 1)) + 40
-		bby := fbH/2 - 60
-		bh := 52
-		if t3 != "" {
-			bh = 63
+		// compact, readable banner near the top: a coloured name, then the
+		// effect in light grey, one effect per line
+		type bl struct {
+			lab, s string
+			c      uint32
+		}
+		var lines []bl
+		maxW := mini2(fbW-60, 420)
+		add := func(lab, s string, c uint32) {
+			for i, l := range wrap(lab+s, maxW, 1) {
+				if i == 0 && lab != "" {
+					lines = append(lines, bl{lab, l[len(lab):], c})
+				} else {
+					lines = append(lines, bl{"", l, c})
+				}
+			}
+		}
+		if g.door.obj == OBJ_BOSS {
+			add("", t2, 0xe8e8e8)
+		} else {
+			add("", oi.goal, 0xe8e8e8)
+		}
+		if d := g.door; d.mod > 0 {
+			add(modInfo[d.mod].name+": ", modInfo[d.mod].desc, readable(modInfo[d.mod].col))
+		}
+		if d := g.door; d.dyn > 0 {
+			add(dynInfo[d.dyn].name+": ", dynInfo[d.dyn].desc, readable(dynInfo[d.dyn].col))
 		}
 		if t4 != "" {
-			bh += 11
+			add(biomes[g.bi].name+": ", biomeRule[g.bi], readable(biomes[g.bi].accent))
 		}
-		boxT(fbW/2-bw/2, bby, bw, bh, oi.name, oi.col)
-		drawTextC(fbW/2, bby+12, t1, cWhite, 3)
-		drawTextC(fbW/2, bby+38, t2, oi.col, 1)
+		bw := textW(t1, 2) + 40
+		for _, l := range lines {
+			bw = maxi(bw, textW(l.lab+l.s, 1)+28)
+		}
 		if t3 != "" {
-			drawTextC(fbW/2, bby+49, t3, cGrey3, 1)
-			bby += 11
+			bw = maxi(bw, textW(t3, 1)+28)
 		}
-		if t4 != "" {
-			drawTextC(fbW/2, bby+49, t4, biomes[g.bi].accent, 1)
-			bby += 11
+		bh := 30 + len(lines)*12
+		if t3 != "" {
+			bh += 12
 		}
+		bby := 76
+		boxT(fbW/2-bw/2, bby, bw, bh, oi.name, readable(oi.col))
+		drawTextC(fbW/2, bby+9, t1, cWhite, 2)
+		for i, l := range lines {
+			w := textW(l.lab+l.s, 1)
+			x := fbW/2 - w/2
+			y := bby + 27 + i*12
+			if l.lab != "" {
+				drawText(x, y, l.lab, l.c, 1)
+				x += textW(l.lab, 1)
+			}
+			drawText(x, y, l.s, 0xd8d8d8, 1)
+		}
+		if t3 != "" {
+			drawTextC(fbW/2, bby+27+len(lines)*12, t3, 0x8c8c8c, 1)
+		}
+		bby += bh - 60
 		if g.floor == 2 && g.set.Hints {
 			hint := "Tipp: Viel Zerstörung in kurzer Zeit = höhere KOMBO = mehr Punkte"
 			box(fbW/2-textW(hint, 1)/2-10, bby+60, textW(hint, 1)+20, 17, 0)
@@ -1446,6 +1485,8 @@ func (g *Game) renderMain() {
 			g.renderLeaderboard()
 		case ST_PROFILE:
 			g.renderProfile()
+		case ST_SLOTS:
+			g.renderSlots()
 		}
 		g.scanlines()
 	}
@@ -2002,6 +2043,13 @@ func fmtBig(v float64) string {
 // ---------------- inventory / merchant / swap screens ----------------
 
 // small inline 8-bit button
+func mini2(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
 func smallBtn(x, y, w int, label string, c uint32, enabled bool) bool {
 	hov := enabled && inRect(in.mx, in.my, x, y, w, 11)
 	fillRect(x-1, y-1, w+2, 13, cBlack)

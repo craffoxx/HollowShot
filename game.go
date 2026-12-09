@@ -25,6 +25,7 @@ const (
 	ST_SETTINGS
 	ST_LB
 	ST_PROFILE
+	ST_SLOTS
 )
 
 const totalLevels = 20
@@ -184,6 +185,7 @@ type Game struct {
 	hitstop, slowmo   float64
 	hitstopNext       float64
 	boomsFrame        int
+	slot              slotState
 	bossDmgAcc        float64
 	bossDmgT          float64
 	floats            []floatText
@@ -542,6 +544,7 @@ func (g *Game) levelComplete() {
 	g.objDone = true
 	g.path = append(g.path, pathStep{g.door.obj, g.bi, g.lvlT, true})
 	g.relicLevelDone()
+	g.tokenDrop()
 	g.checkAch(EV_LEVEL)
 	playSound(sndClear)
 	g.balls, g.projs, g.hazards = nil, nil, nil

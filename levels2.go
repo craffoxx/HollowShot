@@ -36,10 +36,6 @@ var dynInfo = [NDYN]struct {
 func (g *Game) dynStart() {
 	g.dynT, g.windA, g.gravDirB = 0, g.rnd()*6.283, 1
 	g.floodY = float64(g.w.H - 2)
-	if g.door.dyn > 0 {
-		di := dynInfo[g.door.dyn]
-		g.toast(di.name+": "+di.desc, di.col)
-	}
 }
 
 func (g *Game) dynTick(dt float64) {

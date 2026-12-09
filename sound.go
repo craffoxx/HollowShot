@@ -38,6 +38,8 @@ type Meta struct {
 	Frame      uint32          `json:"frame"`
 	CatVer     int             `json:"catalogVersion"`
 	Set        *Settings       `json:"settings"`
+	Tokens     int             `json:"slotTokens"`
+	Skins      map[string]bool `json:"skins"`
 }
 
 func savePath() string {

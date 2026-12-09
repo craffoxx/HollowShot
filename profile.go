@@ -29,6 +29,12 @@ type Profile struct {
 	Flame   int  `json:"flame"`
 	Lamp    int  `json:"lamp"`
 	Set     bool `json:"set"`
+	SkHat   int  `json:"skHat,omitempty"` // monthly skins (set id, 0 = none)
+	SkTop   int  `json:"skTop,omitempty"`
+	SkPants int  `json:"skPants,omitempty"`
+	SkBoots int  `json:"skBoots,omitempty"`
+	SkSling int  `json:"skSling,omitempty"`
+	SkPack  int  `json:"skPack,omitempty"`
 }
 
 type raceDef struct {
@@ -153,6 +159,12 @@ func buildAvatar(p *Profile, frame int, t float64) avatar {
 	topD := shade(top, -36)
 	pants := soft(palCols[p.Pants%len(palCols)].c)
 	boots := shade(soft(palCols[p.Boots%len(palCols)].c), -25)
+	if s := p.skinOf(SK_PANTS); s != nil {
+		pants = s.pants
+	}
+	if s := p.skinOf(SK_BOOTS); s != nil {
+		boots = s.boots
+	}
 	eye := eyeCols[p.EyeCol%len(eyeCols)].c
 	blink := avBlink(t) && p.Eyes%len(eyeNames) != 3 && rc != 9
 	lamp := lampCols[p.Lamp%len(lampCols)]
@@ -228,12 +240,18 @@ func buildAvatar(p *Profile, frame int, t float64) avatar {
 		a.set(7, 12, topD)
 		a.set(4, 7, topD)
 	}
+	if s := p.skinOf(SK_BOOTS); s != nil && s.legs != nil && rc != 11 {
+		s.legs(a, t)
+	}
+	if s := p.skinOf(SK_TOP); s != nil {
+		s.top(a, t)
+	}
 	// ---- head: rounded, 7 wide ----
 	a.row(1, 3, 7, skin)
 	rect(2, 2, 7, 4, skin)
 	a.row(6, 3, 7, skin)
-	a.row(6, 3, 4, skinD) // jaw shadow at the back
-	a.set(6, 6, shade(skin, -55)) // mouth
+	a.row(6, 3, 4, skinD)                  // jaw shadow at the back
+	a.set(6, 6, shade(skin, -55))          // mouth
 	a.set(8, 5, mix(skin, 0xff8080, 0.25)) // cheek
 	// ---- race features ----
 	switch rc {
@@ -413,7 +431,9 @@ func buildAvatar(p *Profile, frame int, t float64) avatar {
 		a.row(4, 5, 7, eye)
 	}
 	// ---- headgear ----
-	if !pilz {
+	if s := p.skinOf(SK_HAT); s != nil {
+		s.hat(a, t)
+	} else if !pilz {
 		switch p.Hat % len(hatNames) {
 		case 0: // miner helmet with lamp
 			a.row(0, 3, 7, hatC)
@@ -708,6 +728,10 @@ func cachedAvatar(p *Profile, frame int, flying bool, t float64, arms bool) avat
 
 // drawPack: jetpack / wings on the back (left of the body when facing right)
 func packPixels(a avatar, p *Profile, flying bool, t float64) {
+	if s := p.skinOf(SK_PACK); s != nil {
+		s.pack(a, flying, t)
+		return
+	}
 	fc := flameCols[p.Flame%len(flameCols)]
 	if p.Flame%len(flameCols) == 6 {
 		fc = [2]uint32{ballColor(B_PRISM, t), ballColor(B_PRISM, t+0.4)}
@@ -812,6 +836,31 @@ func (g *Game) renderProfileBox() {
 		g.st = ST_PROFILE
 		playSound(sndSelect)
 	}
+	// skin slot machine right below the character
+	set := currentSkinSet()
+	sy := y + h + 8
+	sh := 34
+	shov := inRect(in.mx, in.my, x, sy, w, sh)
+	sacc := set.col
+	if shov || (g.meta.Tokens > 0 && int(g.ttime*2)%2 == 0) {
+		sacc = cYellow
+	}
+	boxT(x, sy, w, sh, "SKIN-AUTOMAT", sacc)
+	for k := 0; k < 3; k++ {
+		rx := x + 8 + k*15
+		fillRect(rx, sy+9, 13, 17, 0xf0ead8)
+		drawSlotIcon(rx+6, sy+17, 1, (int(g.ttime*1.5)+k*2)%(NSK+1), set.col)
+	}
+	drawText(x+56, sy+10, clip(set.name, w-60), set.col, 1)
+	tc := uint32(0x9c9c9c)
+	if g.meta.Tokens > 0 {
+		tc = cYellow
+	}
+	drawText(x+56, sy+21, fmt.Sprintf("Token: %d", g.meta.Tokens), tc, 1)
+	if shov && in.lPress {
+		g.st = ST_SLOTS
+		playSound(sndSelect)
+	}
 }
 
 func (g *Game) renderProfile() {
@@ -841,9 +890,10 @@ func (g *Game) renderProfile() {
 	fillEllipse(float64(cx), float64(by+16+(bh-60)/2+84), 44, 6, 0x0a1214)
 	drawAvatar(cx, fy, 10, p, frame, flip, fly, t)
 	if smallBtn(bx+12+pw/2-40, by+bh-38, 80, "ZUFÄLLIG", cTeal, true) {
-		keep := p.Country // the country stays, only the look is rolled
+		keep := *p // country and worn skins stay, only the look is rolled
 		*p = randomProfile()
-		p.Country = keep
+		p.Country = keep.Country
+		p.SkHat, p.SkTop, p.SkPants, p.SkBoots, p.SkSling, p.SkPack = keep.SkHat, keep.SkTop, keep.SkPants, keep.SkBoots, keep.SkSling, keep.SkPack
 		g.saveMeta()
 	}
 	// fields
@@ -913,6 +963,33 @@ func (g *Game) renderProfile() {
 	row++
 	ch(0, "Lampe", &p.Lamp, lampNames)
 	row++
+	// monthly skins from the slot machine: only parts you own can be chosen
+	drawText(lx, rowY()+4, "Skins aus dem Skin-Automaten:", 0x9fe4ff, 1)
+	row++
+	for s := 0; s < NSK; s++ {
+		opts, ids := []string{"Aus"}, []int{0}
+		for _, set := range skinSets {
+			if g.ownsSkin(set.id, s) {
+				opts, ids = append(opts, set.parts[s]), append(ids, set.id)
+			}
+		}
+		cur := 0
+		for i, id := range ids {
+			if id == *p.skinPtr(s) {
+				cur = i
+			}
+		}
+		x, y := label(skSlotNames[s], s%2)
+		if len(opts) == 1 {
+			drawText(x+4, y+2, "Skin-Automat", 0x5a6a6a, 1)
+		} else if g.chooser(x, y, cw-86, &cur, opts) {
+			*p.skinPtr(s) = ids[cur]
+			changed = true
+		}
+		if s%2 == 1 {
+			row++
+		}
+	}
 	drawText(lx, rowY()+4, "Name und Herkunft erscheinen in der Online-Bestenliste.", 0x7a9a9e, 1)
 	if changed {
 		g.saveMeta()
@@ -964,6 +1041,9 @@ func addArms(a avatar, p *Profile, frame int) {
 		sw = 1
 	}
 	top = soft(top)
+	if s := p.skinOf(SK_TOP); s != nil {
+		top = s.topC
+	}
 	a.set(8, 8, top)
 	a.set(8, 9+sw, top)
 	a.set(8, 10+sw, skin)

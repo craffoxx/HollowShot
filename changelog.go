@@ -8,6 +8,17 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.26.0-beta", []string{
+		"NEU: Skin-Automat im Hauptmenü (unter deinem Charakter)!",
+		"  Jeden Monat ein neues Skin-Set, nur im Automaten erhältlich.",
+		"  Dezember: Frostkönig - Eiskrone, Königsmantel, Frosthose,",
+		"  Pelzstiefel, Eisschleuder und Kristallflügel.",
+		"Token: nach jedem 5. Level mit 50% Chance. Jeder Dreh gewinnt",
+		"  ein Teil des Sets oder 100 Seelen.",
+		"Gewonnene Teile ziehst du im Charakter-Editor an.",
+		"Level-Start: kompakteres, besser lesbares Info-Fenster oben,",
+		"  das die Figur nicht mehr verdeckt.",
+	}},
 	{"1.25.0-beta", []string{
 		"Neues Charakter-Design: größerer Kopf mit zwei gut sichtbaren",
 		"  Augen, Mund und Wange - das Gesicht ist endlich erkennbar.",
