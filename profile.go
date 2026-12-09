@@ -136,320 +136,367 @@ func (a avatar) row(y, x0, x1 int, c uint32) {
 	}
 }
 
-// buildAvatar: frame 0 stand, 1/2 walk, 3 hover; facing right
+// buildAvatar: frame 0 stand, 1/2 walk, 3 hover; facing right.
+// v1.25 layout: big head (rows 0-6) with a readable face and two eyes,
+// small body (rows 7-10), legs (rows 11-13); colours are softened a little.
 func buildAvatar(p *Profile, frame int, t float64) avatar {
 	a := avatar{}
-	kD := uint32(0x1a1a2a) // deliberate dark details (visor, patch, teeth)
+	kD := uint32(0x1e1a26) // deliberate dark details (visor, patch, teeth)
 	rc := p.Race % len(races)
 	skin := races[rc].skins[p.Skin%len(races[rc].skins)]
-	skinD := shade(skin, -40)
-	hair := palCols[p.HairCol%len(palCols)].c
+	skinD := shade(skin, -38)
+	hair := soft(palCols[p.HairCol%len(palCols)].c)
 	hairD := shade(hair, -35)
-	hatC := palCols[p.HatCol%len(palCols)].c
-	hatD := shade(hatC, -45)
-	top := palCols[p.TopCol%len(palCols)].c
-	topD := shade(top, -40)
-	pants := palCols[p.Pants%len(palCols)].c
-	boots := shade(palCols[p.Boots%len(palCols)].c, -20)
+	hatC := soft(palCols[p.HatCol%len(palCols)].c)
+	hatD := shade(hatC, -40)
+	top := soft(palCols[p.TopCol%len(palCols)].c)
+	topD := shade(top, -36)
+	pants := soft(palCols[p.Pants%len(palCols)].c)
+	boots := shade(soft(palCols[p.Boots%len(palCols)].c), -25)
 	eye := eyeCols[p.EyeCol%len(eyeCols)].c
+	blink := avBlink(t) && p.Eyes%len(eyeNames) != 3 && rc != 9
 	lamp := lampCols[p.Lamp%len(lampCols)]
-	metal, metalL := uint32(0x8a8a9a), uint32(0xc8c8d8)
-	gold, white := uint32(cYellow), uint32(0xf0f0f0)
-
-	// ---- legs ----
-	ghost := rc == 11
-	if ghost {
-		// wavy tail instead of legs
-		w := int(t*6) % 2
-		a.row(11, 2, 7, skin)
-		a.row(12, 3+w, 6, skin)
-		a.set(4+w, 13, skin)
-	} else {
-		legs := [4][3]string{
-			{"..PPPPPP..", "..PP..PP..", "..BB..BB.."},
-			{"..PPPPPP..", ".PP....PP.", "BB......BB"},
-			{"..PPPPPP..", "...PPPP...", "...BBBB..."},
-			{"..PPPPPP..", ".PP..PP...", "BB..BB...."},
+	metal, metalL := uint32(0x8a8a9a), uint32(0xc4c4d0)
+	gold, white := uint32(0xe8c040), uint32(0xeeeeee)
+	rect := func(x, y, w, h int, c uint32) {
+		for yy := 0; yy < h; yy++ {
+			a.row(y+yy, x, x+w-1, c)
 		}
-		for r, line := range legs[frame%4] {
+	}
+	pattern := func(y0 int, rows []string, cols map[rune]uint32) {
+		for r, line := range rows {
 			for x, ch := range line {
-				switch ch {
-				case 'P':
-					a.set(x, 11+r, pants)
-				case 'B':
-					a.set(x, 11+r, boots)
+				if c, ok := cols[ch]; ok {
+					a.set(x, y0+r, c)
 				}
 			}
 		}
 	}
-	// ---- torso ----
-	for y := 8; y <= 10; y++ {
-		a.row(y, 2, 7, top)
+
+	// ---- legs ----
+	if rc == 11 { // ghost: wavy tail instead of legs
+		w := int(t*6) % 2
+		a.row(11, 3, 7, skin)
+		a.row(12, 3+w, 6+w, skin)
+		a.set(4+2*w, 13, skin)
+	} else {
+		legs := [4][3]string{
+			{"...PPPPP..", "...PP.PP..", "...BB.BB.."},
+			{"...PPPPP..", "..PP...PP.", ".BB.....BB"},
+			{"...PPPPP..", "....PPP...", "....BBB..."},
+			{"...PPPPP..", "..PP..PP..", ".BB..BB..."},
+		}
+		pattern(11, legs[frame%4][:], map[rune]uint32{'P': pants, 'B': boots})
 	}
-	a.row(10, 2, 7, topD)
+	// ---- torso ----
+	rect(3, 7, 5, 4, top)
+	a.row(10, 3, 7, topD)
 	switch p.Top % len(topNames) {
-	case 0: // shirt: collar
-		a.row(8, 4, 5, shade(top, 40))
+	case 0: // shirt with a light collar
+		a.set(5, 7, shade(top, 40))
 	case 1: // dungarees
-		a.row(9, 3, 6, pants)
-		a.row(10, 3, 6, shade(pants, -20))
-		a.set(3, 8, pants)
+		rect(3, 9, 5, 2, pants)
+		a.row(10, 3, 7, shade(pants, -20))
+		a.set(4, 7, pants)
+		a.set(6, 7, pants)
+		a.set(4, 8, pants)
 		a.set(6, 8, pants)
 	case 2: // armour
-		a.row(8, 3, 6, metalL)
-		a.row(9, 3, 6, metal)
-		a.row(10, 3, 6, top)
-		a.set(5, 9, metalL)
+		a.row(7, 4, 6, metalL)
+		a.row(8, 3, 7, metal)
+		a.set(5, 8, metalL)
 	case 3: // robe down to the boots
-		for y := 11; y <= 12; y++ {
-			a.row(y, 2, 7, top)
-		}
-		a.row(12, 2, 7, topD)
-		a.row(10, 3, 6, gold)
+		rect(3, 11, 5, 2, top)
+		a.row(12, 3, 7, topD)
+		a.row(9, 3, 7, gold)
 	case 4: // vest over a white shirt
-		a.row(8, 4, 5, white)
-		a.row(9, 4, 5, white)
+		a.set(5, 7, white)
+		a.set(5, 8, white)
+		a.set(5, 9, white)
 	case 5: // hoodie: hood behind the head, pocket
 		for y := 4; y <= 7; y++ {
-			a.set(1, y, top)
-		}
-		a.set(2, 3, top)
-		a.row(10, 4, 5, topD)
-	case 6: // tunic with belt
-		a.row(10, 3, 6, shade(hair, -30))
-		a.set(5, 10, gold)
-	case 7: // long coat
-		for y := 11; y <= 12; y++ {
 			a.set(2, y, top)
-			a.set(7, y, top)
 		}
-		a.row(8, 3, 3, topD)
+		a.row(10, 4, 6, topD)
+	case 6: // tunic with belt
+		a.row(9, 3, 7, shade(soft(0x8a5430), -10))
+		a.set(5, 9, gold)
+	case 7: // long coat
+		a.set(3, 11, top)
+		a.set(7, 11, top)
+		a.set(3, 12, topD)
+		a.set(7, 12, topD)
+		a.set(4, 7, topD)
 	}
-	// ---- head ----
-	for y := 3; y <= 6; y++ {
-		a.row(y, 2, 7, skin)
-	}
-	a.row(7, 3, 6, skinD) // neck / chin
-	a.set(2, 6, skinD)
-	a.set(7, 6, shade(skin, -60)) // mouth
-	// ---- race features (before hair) ----
+	// ---- head: rounded, 7 wide ----
+	a.row(1, 3, 7, skin)
+	rect(2, 2, 7, 4, skin)
+	a.row(6, 3, 7, skin)
+	a.row(6, 3, 4, skinD) // jaw shadow at the back
+	a.set(6, 6, shade(skin, -55)) // mouth
+	a.set(8, 5, mix(skin, 0xff8080, 0.25)) // cheek
+	// ---- race features ----
 	switch rc {
-	case 2: // elf: long pointy ear at the back
-		a.set(1, 5, skin)
-		a.set(0, 4, skin)
+	case 2: // elf: long pointy ear
+		a.set(1, 3, skin)
+		a.set(0, 2, skin)
 		a.set(1, 4, skinD)
 	case 3: // orc: tusk and heavy jaw
+		a.row(6, 3, 8, skin)
 		a.set(7, 6, white)
-		a.set(6, 7, skinD)
-	case 4: // goblin: big ear and long nose
-		a.set(1, 4, skin)
-		a.set(0, 3, skin)
-		a.set(1, 5, skinD)
-		a.set(8, 5, skin)
-	case 5: // lizardfolk: snout and back spikes
-		a.set(8, 5, skin)
 		a.set(8, 6, skinD)
-		a.set(2, 4, skinD)
-		a.set(1, 5, skinD)
-	case 6: // skeleton: teeth
-		a.row(6, 4, 7, kD)
-		a.set(5, 6, white)
+	case 4: // goblin: big ear and long nose
+		a.set(1, 3, skin)
+		a.set(0, 2, skin)
+		a.set(1, 4, skinD)
+		a.set(9, 4, skin)
+	case 5: // lizardfolk: snout and back spikes
+		a.set(9, 4, skin)
+		a.set(9, 5, skinD)
+		a.set(1, 2, skinD)
+		a.set(1, 4, skinD)
+	case 6: // skeleton: grinning teeth
+		a.row(5, 5, 8, white)
+		a.set(6, 5, kD)
+		a.set(8, 5, kD)
 	case 7: // cat folk: ears and whiskers
-		a.set(3, 2, skin)
-		a.set(6, 2, skin)
-		a.set(8, 6, white)
-		a.set(8, 5, white)
-	case 9: // robot: antenna and screen face
-		a.set(5, 1, metal)
-		a.set(5, 0, cRedL)
-		a.set(5, 2, metal)
+		a.set(3, 0, skin)
+		a.set(7, 0, skin)
+		a.set(9, 4, white)
+		a.set(9, 5, white)
+	case 9: // robot: antenna
+		a.set(5, 0, metal)
+		a.set(5, -1, metal)
+		a.set(5, -2, cRedL)
 	}
 	// ---- hair ----
 	pilz := rc == 10
 	if !pilz {
 		switch p.Hair % len(hairNames) {
 		case 1: // short
-			a.row(3, 2, 7, hair)
-			a.set(3, 4, hair)
+			a.row(1, 3, 7, hair)
+			a.row(2, 2, 6, hair)
+			a.set(2, 3, hair)
 		case 2: // long
-			a.row(3, 2, 7, hair)
-			for y := 4; y <= 8; y++ {
+			a.row(1, 3, 7, hair)
+			a.row(2, 2, 7, hair)
+			for y := 3; y <= 8; y++ {
 				a.set(2, y, hair)
 				a.set(1, y, hairD)
 			}
 		case 3: // mohawk
-			a.row(3, 2, 7, hair)
-			a.set(4, 2, hair)
-			a.set(5, 1, hair)
-			a.set(4, 1, hairD)
-			a.set(5, 2, hair)
-			a.set(3, 2, hairD)
+			a.row(1, 4, 6, hair)
+			a.row(0, 4, 6, hair)
+			a.set(5, -1, hairD)
+			a.set(2, 2, hairD)
 		case 4: // ponytail
-			a.row(3, 2, 7, hair)
-			a.set(2, 4, hair)
-			a.set(1, 5, hair)
-			a.set(1, 6, hair)
-			a.set(0, 7, hairD)
+			a.row(1, 3, 7, hair)
+			a.row(2, 2, 6, hair)
+			a.set(1, 3, hair)
+			a.set(1, 4, hair)
+			a.set(0, 5, hairD)
 		case 5: // curls
-			a.row(2, 3, 6, hair)
-			a.row(3, 2, 7, hairD)
-			a.set(3, 3, hair)
-			a.set(5, 3, hair)
-			a.set(2, 4, hair)
+			a.row(0, 3, 7, hair)
+			a.row(1, 2, 8, hairD)
+			a.set(3, 1, hair)
+			a.set(5, 1, hair)
+			a.set(7, 1, hair)
+			a.set(2, 2, hair)
+			a.set(2, 3, hairD)
 		case 6: // side parting with fringe
-			a.row(3, 2, 7, hair)
-			a.set(6, 4, hair)
-			a.set(5, 4, hairD)
-		case 7: // spiky
-			a.row(3, 2, 7, hair)
-			a.set(3, 2, hair)
-			a.set(5, 2, hair)
+			a.row(1, 3, 7, hair)
+			a.row(2, 2, 5, hair)
 			a.set(7, 2, hair)
-			a.set(4, 1, hairD)
-			a.set(6, 1, hairD)
+			a.set(8, 2, hairD)
+		case 7: // spiky
+			a.row(1, 3, 7, hair)
+			a.row(2, 2, 6, hairD)
+			a.set(3, 0, hair)
+			a.set(5, 0, hair)
+			a.set(7, 0, hair)
+			a.set(4, -1, hairD)
+			a.set(6, -1, hairD)
 		}
 	} else {
 		// mushroom folk: a big spotted cap instead of hair
-		hc := palCols[p.HairCol%len(palCols)].c
-		a.row(1, 3, 6, hc)
-		a.row(2, 1, 8, hc)
-		a.row(3, 1, 8, shade(hc, -30))
-		a.set(4, 1, white)
-		a.set(2, 2, white)
-		a.set(7, 2, white)
+		hc := soft(palCols[p.HairCol%len(palCols)].c)
+		a.row(-1, 4, 6, hc)
+		a.row(0, 2, 8, hc)
+		a.row(1, 1, 9, hc)
+		a.row(2, 1, 9, shade(hc, -30))
+		a.set(5, 0, white)
+		a.set(3, 1, white)
+		a.set(8, 1, white)
 	}
 	// ---- beard ----
-	switch p.Beard % len(beardNames) {
-	case 1:
-		a.set(4, 6, hairD)
-		a.set(6, 6, hairD)
-	case 2:
-		a.row(6, 5, 7, hair)
-	case 3:
-		a.set(6, 7, hair)
-		a.set(6, 8, hairD)
-	case 4:
-		a.row(6, 3, 7, hair)
-		a.row(7, 3, 7, hair)
-		a.set(6, 5, eye)
-	case 5: // dwarven beard down to the belt
-		a.row(6, 3, 7, hair)
-		for y := 7; y <= 10; y++ {
-			a.row(y, 4, 6, hair)
-			a.set(5, y, hairD)
+	if !pilz {
+		switch p.Beard % len(beardNames) {
+		case 1: // stubble
+			a.row(6, 5, 7, mix(skin, hair, 0.45))
+		case 2: // moustache
+			a.row(5, 5, 8, hair)
+			a.set(5, 5, hairD)
+		case 3: // goatee
+			a.set(6, 6, hair)
+			a.set(6, 7, hairD)
+		case 4: // full beard
+			a.row(5, 6, 8, hair)
+			a.row(6, 3, 7, hair)
+			a.row(7, 4, 6, hairD)
+		case 5: // dwarven beard down to the belt
+			a.row(5, 6, 8, hair)
+			a.row(6, 3, 8, hair)
+			for y := 7; y <= 10; y++ {
+				a.row(y, 4, 7, hair)
+				a.set(6, y, hairD)
+			}
 		}
 	}
-	// ---- eyes ----
+	// ---- eyes: far eye at x 5, near eye at x 7, two pixels tall ----
+	eyes := func(cTop, cBot uint32) {
+		for _, ex := range []int{5, 7} {
+			a.set(ex, 3, cTop)
+			a.set(ex, 4, cBot)
+		}
+	}
+	dark := mix(eye, kD, 0.5)
 	switch p.Eyes % len(eyeNames) {
-	case 0:
-		a.set(6, 5, eye)
-	case 1:
-		a.set(6, 4, white)
-		a.set(6, 5, eye)
-	case 2:
-		a.set(5, 5, eye)
-		a.set(6, 5, eye)
-	case 3:
-		a.set(6, 5, lamp)
-		a.set(7, 5, mix(lamp, skin, 0.5))
+	case 0: // dots
+		eyes(dark, eye)
+	case 1: // big
+		eyes(white, eye)
+		a.set(8, 3, white)
+		a.set(4, 3, white)
+	case 2: // slit
+		a.set(5, 4, eye)
+		a.set(7, 4, eye)
+		a.set(5, 3, skinD)
+		a.set(7, 3, skinD)
+	case 3: // glowing
+		eyes(lamp, mix(lamp, white, 0.5))
+		a.set(8, 4, mix(lamp, skin, 0.5))
 	case 4: // eye patch
-		a.set(6, 5, kD)
-		a.row(4, 2, 7, kD)
+		a.set(5, 3, dark)
+		a.set(5, 4, eye)
+		a.set(7, 3, kD)
+		a.set(7, 4, kD)
+		a.row(2, 2, 8, kD)
 	case 5: // glasses
-		a.row(5, 4, 7, metal)
-		a.set(6, 5, white)
+		eyes(dark, eye)
+		a.set(4, 3, metal)
+		a.set(6, 3, metal)
+		a.set(8, 3, metal)
+		a.set(4, 4, metal)
+		a.set(8, 4, metal)
 	case 6: // sunglasses
-		a.row(5, 4, 7, kD)
+		a.row(3, 4, 8, kD)
+		a.set(5, 4, kD)
+		a.set(7, 4, kD)
+		a.set(8, 3, 0x5a5a6a)
 	case 7: // tired
-		a.set(6, 5, eye)
-		a.set(6, 4, skinD)
+		eyes(skinD, eye)
+	}
+	if blink {
+		for _, ex := range []int{5, 7} {
+			if a[[2]int{ex, 4}] == eye || a[[2]int{ex, 4}] == mix(lamp, white, 0.5) {
+				a.set(ex, 3, skin)
+				a.set(ex, 4, skinD)
+			}
+		}
 	}
 	if rc == 6 { // skeleton: dark sockets regardless of eye style
-		a.set(6, 5, kD)
-		a.set(5, 5, 0x5a1a2a)
+		eyes(kD, 0x5a1a2a)
 	}
 	if rc == 9 { // robot visor
-		a.row(5, 4, 6, eye)
+		a.row(3, 4, 8, kD)
+		a.row(4, 4, 8, kD)
+		a.row(4, 5, 7, eye)
 	}
 	// ---- headgear ----
 	if !pilz {
 		switch p.Hat % len(hatNames) {
 		case 0: // miner helmet with lamp
-			a.row(2, 3, 6, hatC)
-			a.set(7, 2, lamp)
-			a.row(3, 2, 8, hatD)
+			a.row(0, 3, 7, hatC)
+			a.row(1, 2, 8, hatC)
+			a.row(2, 1, 9, hatD)
+			a.set(8, 1, lamp)
+			a.set(4, 0, shade(hatC, 40))
 		case 2: // hood
-			a.row(2, 3, 6, hatC)
-			for y := 3; y <= 7; y++ {
+			a.row(0, 3, 7, hatC)
+			a.row(1, 2, 8, hatC)
+			for y := 2; y <= 7; y++ {
 				a.set(2, y, hatC)
 			}
-			a.row(3, 3, 6, hatC)
-			a.set(7, 3, hatD)
+			a.set(1, 4, hatD)
+			a.set(8, 2, hatD)
 		case 3: // wizard hat
+			a.set(8, -3, hatC)
 			a.set(7, -2, hatC)
-			a.set(6, -1, hatC)
+			a.row(-1, 5, 6, hatC)
 			a.row(0, 4, 6, hatC)
-			a.row(1, 4, 6, hatC)
-			a.row(2, 3, 6, hatC)
+			a.row(1, 3, 7, hatC)
 			a.set(5, 1, gold)
-			a.row(3, 1, 8, hatD)
+			a.row(2, 1, 9, hatD)
 		case 4: // crown
-			a.row(2, 3, 6, gold)
-			a.set(3, 1, gold)
-			a.set(5, 1, gold)
-			a.set(6, 1, gold)
-			a.set(4, 2, cRedL)
+			a.row(1, 3, 7, gold)
+			a.set(3, 0, gold)
+			a.set(5, 0, gold)
+			a.set(7, 0, gold)
+			a.set(5, 1, cRedL)
 		case 5: // viking helmet with horns
-			a.row(2, 3, 6, metal)
-			a.row(3, 2, 7, metalL)
-			a.set(1, 2, white)
+			a.row(0, 3, 7, metal)
+			a.row(1, 2, 8, metalL)
 			a.set(1, 1, white)
-			a.set(8, 2, white)
-			a.set(8, 1, white)
+			a.set(1, 0, white)
+			a.set(9, 1, white)
+			a.set(9, 0, white)
 		case 6: // headband
-			a.row(4, 2, 7, hatC)
-			a.set(1, 5, hatC)
-			a.set(0, 6, hatD)
+			a.row(2, 2, 8, hatC)
+			a.set(1, 3, hatC)
+			a.set(0, 4, hatD)
 		case 7: // pirate hat
-			a.row(1, 3, 6, hatC)
-			a.row(2, 2, 7, hatC)
-			a.row(3, 1, 8, hatD)
-			a.set(5, 2, white)
+			a.row(0, 3, 7, hatC)
+			a.row(1, 2, 8, hatC)
+			a.row(2, 1, 9, hatD)
+			a.set(5, 1, white)
 		case 8: // top hat
-			a.row(-1, 3, 6, hatC)
-			a.row(0, 3, 6, hatC)
-			a.row(1, 3, 6, hatC)
-			a.row(2, 3, 6, cRedL)
-			a.row(3, 2, 7, hatD)
+			rect(3, -2, 5, 3, hatC)
+			a.row(0, 3, 7, cRedL)
+			a.row(1, 2, 8, hatD)
 		case 9: // chef's hat
-			a.row(0, 3, 6, white)
-			a.row(1, 2, 7, white)
-			a.row(2, 3, 6, 0xd8d8d8)
+			a.row(-1, 3, 7, white)
+			a.row(0, 2, 8, white)
+			a.row(1, 3, 7, 0xd8d8d8)
 		case 10: // flower wreath
-			for x := 2; x <= 7; x++ {
-				a.set(x, 3, []uint32{gold, cRedL, white, cPink}[x%4])
+			for x := 2; x <= 8; x++ {
+				a.set(x, 1, []uint32{gold, cRedL, white, cPink}[x%4])
 			}
 		case 11: // knight helmet (covers the face)
-			a.row(2, 3, 6, metal)
-			for y := 3; y <= 6; y++ {
-				a.row(y, 3, 6, metal)
-			}
-			a.row(5, 4, 7, kD)
-			a.row(3, 3, 6, metalL)
-			a.set(4, 1, cRedL)
+			rect(2, 0, 7, 6, metal)
+			a.row(0, 3, 7, metalL)
+			a.row(3, 4, 8, kD)
+			a.set(5, -1, cRedL)
+			a.set(4, -1, cRedL)
 		case 12: // beanie with bobble
-			a.row(2, 3, 6, hatC)
-			a.row(3, 2, 7, hatD)
-			a.set(4, 1, white)
+			a.row(0, 3, 7, hatC)
+			a.row(1, 2, 8, hatC)
+			a.row(2, 2, 8, hatD)
+			a.set(5, -1, white)
 		}
 	}
 	if rc == 8 { // demon horns above everything
-		a.set(3, 2, 0xe8e0c0)
-		a.set(3, 1, 0xe8e0c0)
-		a.set(6, 2, 0xe8e0c0)
-		a.set(7, 1, 0xe8e0c0)
+		a.set(3, 0, 0xe8e0c0)
+		a.set(3, -1, 0xe8e0c0)
+		a.set(7, 0, 0xe8e0c0)
+		a.set(8, -1, 0xe8e0c0)
 	}
 	return a
+}
+
+// soft: takes the edge off loud colours (a little greyer and darker)
+func soft(c uint32) uint32 {
+	g := (cr(c) + cg(c) + cb(c)) / 3
+	return scaleC(mix(c, rgb(g, g, g), 0.22), 0.92)
 }
 
 // drawAvatar draws the avatar with its feet at (cx, footY); u = pixel size
@@ -469,19 +516,166 @@ func drawAvatarA(cx, footY, u int, p *Profile, frame int, flip bool, flying bool
 		return x0 + x*u
 	}
 	a := cachedAvatar(p, frame, flying, t, arms)
-	// outline: dark ring around the shape for readability (drawn first so
-	// the jetpack / wings stay attached to the body)
+	if u < 2 {
+		// tiny: plain blocks with a black ring
+		for k := range a {
+			for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+				n := [2]int{k[0] + d[0], k[1] + d[1]}
+				if _, ok := a[n]; !ok {
+					fillRect(px(n[0]), y0+n[1]*u, u, u, cBlack)
+				}
+			}
+		}
+		for k, c := range a {
+			fillRect(px(k[0]), y0+k[1]*u, u, u, c)
+		}
+		return
+	}
+	// soft shadow on the ground
+	for k := 0; k < u; k++ {
+		hw := float64(4*u) * math.Sqrt(1-math.Pow(float64(2*k-u+1)/float64(u+1), 2))
+		blendRect(cx-int(hw), footY+k-u/2, int(2*hw), 1, cBlack, 0.3)
+	}
+	g := smoothAvatar(avKey(p, frame, flying, t, arms), a, flip)
+	// every cell is split in two halves (Scale2x): round heads, clean
+	// diagonals; the edges of the halves follow the cell size exactly
+	for gy, row := range g.c {
+		cy0 := y0 + (g.y0*2+gy)*u/2
+		cy1 := y0 + (g.y0*2+gy+1)*u/2
+		for gx, c := range row {
+			if c == 0 {
+				continue
+			}
+			vx := g.x0*2 + gx // flipped already in smoothAvatar
+			cx0 := x0 + vx*u/2
+			cx1 := x0 + (vx+1)*u/2
+			fillRect(cx0, cy0, cx1-cx0, cy1-cy0, c&0xffffff)
+		}
+	}
+	// a tiny catchlight in each eye makes the face readable
+	rc := p.Race % len(races)
+	if e := p.Eyes % len(eyeNames); e != 3 && e != 4 && e != 6 && rc != 6 && rc != 9 && !avBlink(t) && u >= 3 {
+		ec := eyeCols[p.EyeCol%len(eyeCols)].c
+		for _, ex := range []int{5, 7} {
+			if c, ok := a[[2]int{ex, 4}]; !ok || c != ec {
+				continue
+			}
+			sx := ex
+			if flip {
+				sx = 9 - ex
+			}
+			fillRect(x0+(2*sx+1)*u/2, y0+(2*3+1)*u/2, maxi(1, u/3), maxi(1, u/3), cWhite)
+		}
+	}
+}
+
+type avGrid struct {
+	x0, y0 int
+	c      [][]uint32 // 0 = empty, colours are stored with bit 24 set
+}
+
+var avSmooth = map[string]avGrid{}
+
+// smoothAvatar: outline, Scale2x and a fine rim light on the sprite map
+func smoothAvatar(key string, a avatar, flip bool) avGrid {
+	key += fmt.Sprint(flip)
+	if r, ok := avSmooth[key]; ok {
+		return r
+	}
+	minX, minY, maxX, maxY := 99, 99, -99, -99
 	for k := range a {
-		for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
-			n := [2]int{k[0] + d[0], k[1] + d[1]}
-			if _, ok := a[n]; !ok {
-				fillRect(px(n[0]), y0+n[1]*u, u, u, cBlack)
+		minX, maxX = minI(minX, k[0]), maxi(maxX, k[0])
+		minY, maxY = minI(minY, k[1]), maxi(maxY, k[1])
+	}
+	minX, minY, maxX, maxY = minX-1, minY-1, maxX+1, maxY+1
+	W, H := maxX-minX+1, maxY-minY+1
+	const set = 1 << 24
+	outline := uint32(set | 0x120e16)
+	src := make([][]uint32, H)
+	for y := range src {
+		src[y] = make([]uint32, W)
+	}
+	for k, c := range a {
+		x := k[0]
+		if flip {
+			x = 9 - x
+		}
+		src[k[1]-minY][x-(map[bool]int{false: minX, true: 9 - maxX}[flip])] = set | c
+	}
+	for y := 0; y < H; y++ {
+		for x := 0; x < W; x++ {
+			if src[y][x] != 0 && src[y][x] != outline {
+				continue
+			}
+			for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+				nx, ny := x+d[0], y+d[1]
+				if nx >= 0 && ny >= 0 && nx < W && ny < H && src[ny][nx] != 0 && src[ny][nx] != outline {
+					src[y][x] = outline
+				}
 			}
 		}
 	}
-	for k, c := range a {
-		fillRect(px(k[0]), y0+k[1]*u, u, u, c)
+	at := func(x, y int) uint32 {
+		if x < 0 || y < 0 || x >= W || y >= H {
+			return 0
+		}
+		return src[y][x]
 	}
+	out := make([][]uint32, 2*H)
+	for y := range out {
+		out[y] = make([]uint32, 2*W)
+	}
+	for y := 0; y < H; y++ {
+		for x := 0; x < W; x++ {
+			B, D, E, F, Hh := at(x, y-1), at(x-1, y), at(x, y), at(x+1, y), at(x, y+1)
+			e := [4]uint32{E, E, E, E}
+			if B != Hh && D != F {
+				if D == B {
+					e[0] = D
+				}
+				if B == F {
+					e[1] = F
+				}
+				if D == Hh {
+					e[2] = D
+				}
+				if Hh == F {
+					e[3] = F
+				}
+			}
+			out[2*y][2*x], out[2*y][2*x+1], out[2*y+1][2*x], out[2*y+1][2*x+1] = e[0], e[1], e[2], e[3]
+		}
+	}
+	// fine rim light on top edges, a touch of shade on the bottom edges
+	for y := range out {
+		for x, c := range out[y] {
+			if c == 0 || c == outline {
+				continue
+			}
+			if y > 0 && (out[y-1][x] == outline || out[y-1][x] == 0) {
+				out[y][x] = set | mix(c&0xffffff, cWhite, 0.18)
+			} else if y < len(out)-1 && (out[y+1][x] == outline || out[y+1][x] == 0) {
+				out[y][x] = set | mix(c&0xffffff, cBlack, 0.18)
+			}
+		}
+	}
+	x0 := minX
+	if flip {
+		x0 = 9 - maxX
+	}
+	r := avGrid{x0, minY, out}
+	if len(avSmooth) > 300 {
+		avSmooth = map[string]avGrid{}
+	}
+	avSmooth[key] = r
+	return r
+}
+
+// avBlink: the character blinks for a moment every few seconds
+func avBlink(t float64) bool { return math.Mod(t, 3.7) < 0.13 }
+
+func avKey(p *Profile, frame int, flying bool, t float64, arms bool) string {
+	return fmt.Sprintf("%v|%d|%v|%v|%d|%d|%d|%v", *p, frame, flying, arms, int(math.Round(math.Sin(t*14))), int(t*6)%2, int(t*20)%2, avBlink(t))
 }
 
 // cachedAvatar: building and shading the sprite is costly, so finished
@@ -489,7 +683,7 @@ func drawAvatarA(cx, footY, u int, p *Profile, frame int, flip bool, flying bool
 var avCache = map[string]avatar{}
 
 func cachedAvatar(p *Profile, frame int, flying bool, t float64, arms bool) avatar {
-	key := fmt.Sprintf("%v|%d|%v|%v|%d|%d|%d", *p, frame, flying, arms, int(math.Round(math.Sin(t*14))), int(t*6)%2, int(t*20)%2)
+	key := avKey(p, frame, flying, t, arms)
 	if a, ok := avCache[key]; ok {
 		return a
 	}
@@ -520,6 +714,7 @@ func packPixels(a avatar, p *Profile, flying bool, t float64) {
 	}
 	flap := int(math.Round(math.Sin(t * 14))) // wing beat
 	rect := func(x, y, w, h int, c uint32) {
+		x++ // the body starts at x = 3 since v1.25
 		for yy := 0; yy < h; yy++ {
 			for xx := 0; xx < w; xx++ {
 				a.set(x+xx, y+yy, c)
@@ -555,10 +750,10 @@ func packPixels(a avatar, p *Profile, flying bool, t float64) {
 			x := 1 - i
 			y := cl[0] - flap*(i/2)
 			rect(x, y, 1, cl[1], wc)
-			a.set(x, y+cl[1]-1, wd) // feather tips / membrane edge
+			a.set(x+1, y+cl[1]-1, wd) // feather tips / membrane edge
 		}
 		if kind == 3 {
-			a.set(-2, 4-flap, wd) // claw at the wing tip
+			a.set(-1, 4-flap, wd) // claw at the wing tip
 		}
 	case 4: // propeller on the back
 		rect(0, 8, 2, 3, 0x6a6a74)
@@ -768,6 +963,7 @@ func addArms(a avatar, p *Profile, frame int) {
 	if frame == 1 {
 		sw = 1
 	}
+	top = soft(top)
 	a.set(8, 8, top)
 	a.set(8, 9+sw, top)
 	a.set(8, 10+sw, skin)

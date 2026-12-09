@@ -824,6 +824,27 @@ func main() {
 		shot("/tmp/reso.png")
 		return
 	}
+	if os.Getenv("AVSHEET") != "" {
+		resizeFB(640, 380)
+		newGame()
+		rand.Seed(5)
+		fillRect(0, 0, fbW, fbH, 0x1a2024)
+		for i := 0; i < 8; i++ {
+			p := randomProfile()
+			if os.Getenv("AVSHEET") == "2" {
+				p = defaultProfile()
+				p.Race, p.Hat, p.Hair, p.Eyes, p.Beard, p.TopCol = i%12, []int{0, 1, 2, 4, 5, 1, 12, 3}[i], i%8, []int{0, 1, 0, 5, 0, 7, 0, 1}[i], []int{0, 0, 2, 0, 4, 0, 1, 0}[i], i*2
+			}
+			x := 40 + i*76
+			drawAvatar(x, 120, 5, &p, 0, false, false, 1)
+			drawAvatar(x, 220, 4, &p, 1, true, false, 1.3)
+			drawAvatar(x-12, 300, 2, &p, 2, false, false, 1.6)
+			drawAvatar(x+14, 300, 2, &p, 0, false, true, 1.6)
+			drawAvatar(x, 350, 1, &p, 0, false, false, 1.6)
+		}
+		shot("/tmp/av0.png")
+		return
+	}
 	if os.Getenv("ARTSHEET") != "" {
 		resizeFB(640, 380)
 		newGame()

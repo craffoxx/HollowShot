@@ -8,6 +8,14 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.25.0-beta", []string{
+		"Neues Charakter-Design: größerer Kopf mit zwei gut sichtbaren",
+		"  Augen, Mund und Wange - das Gesicht ist endlich erkennbar.",
+		"Die Figur blinzelt, hat Lichtpunkte in den Augen, weichere",
+		"  Konturen und einen Schatten am Boden.",
+		"Ruhigere Farben für Haare, Kleidung und Hüte (weniger grell).",
+		"Alle Frisuren, Bärte, Hüte, Augen und Völker neu angepasst.",
+	}},
 	{"1.24.3-beta", []string{
 		"Artefakte ohne runde Fassung: Die Symbole selbst sind neu",
 		"  gezeichnet - glatte Kanten statt Klötzchen, Licht von oben",
