@@ -27,6 +27,10 @@ const (
 	OBJ_DRILL
 	OBJ_HEART
 	OBJ_ARENA
+	OBJ_DESCENT
+	OBJ_DEFEND
+	OBJ_SHOTS
+	OBJ_ROOMS
 	NOBJ
 )
 
@@ -53,6 +57,10 @@ var objInfo = [NOBJ]struct {
 	{"Bohrmaschine", "Räum der Maschine den Weg frei bis in die Tiefe", 0xd8a030},
 	{"Herz der Höhle", "Zerstöre das Kristallherz - es heilt sich selbst", 0xff3a70},
 	{"Arena", "Besiege 3 Wellen von Höhlenbewohnern", cRedL},
+	{"Abstieg", "Grab dich durch harte Schichten bis zum Ausgang ganz unten", 0x9a8a70},
+	{"Verteidigung", "Beschütze den Kristall vor den anstürmenden Gegnern", 0x6ac8ff},
+	{"Präzision", "Triff alle Zielkristalle - die Kugeln sind abgezählt", 0xf0d070},
+	{"Kammern", "Finde in jeder Kammer den Schalter, der das nächste Tor öffnet", 0xb0a890},
 }
 
 // objective goal values for a level. Goals scale with the field size and the
@@ -151,6 +159,7 @@ type Door struct {
 	reward, reward2 int
 	elite           bool
 	mod             int
+	dyn             int // living cave (DYN_*)
 }
 
 var actBiomes = [4][2]int{{0, 2}, {1, 3}, {4, 3}, {5, 4}}
@@ -163,7 +172,7 @@ func (g *Game) offerDoors() {
 	g.doors = nil
 	if next%5 == 0 {
 		g.bossKind = g.pickBoss(next)
-		g.doors = []Door{{OBJ_BOSS, bossBiome[act], R_HEAL, -1, false, 0}}
+		g.doors = []Door{{OBJ_BOSS, bossBiome[act], R_HEAL, -1, false, 0, 0}}
 	} else {
 		used := map[int]bool{}
 		pickR := func() int {
@@ -177,7 +186,7 @@ func (g *Game) offerDoors() {
 			}
 			return R_SHARDS
 		}
-		pool := []int{OBJ_EXIT, OBJ_GOLD, OBJ_PURGE, OBJ_POINTS, OBJ_TIME, OBJ_ORE, OBJ_RUNES, OBJ_CHESTS, OBJ_SURVIVE, OBJ_COMBO, OBJ_ESCAPE, OBJ_RISE, OBJ_DRILL, OBJ_HEART}
+		pool := []int{OBJ_EXIT, OBJ_GOLD, OBJ_PURGE, OBJ_POINTS, OBJ_TIME, OBJ_ORE, OBJ_RUNES, OBJ_CHESTS, OBJ_SURVIVE, OBJ_COMBO, OBJ_ESCAPE, OBJ_RISE, OBJ_DRILL, OBJ_HEART, OBJ_DESCENT, OBJ_DEFEND, OBJ_SHOTS, OBJ_ROOMS}
 		if next < 4 {
 			pool = pool[:10] // the new goals start from level 4
 		}

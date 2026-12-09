@@ -177,9 +177,12 @@ func (g *Game) objDestroy(i int, m uint8) {
 			g.toast("Das Fossil ist beschädigt!", cGrey3)
 		}
 	case SWITCH:
+		if g.gateFor(i) {
+			break
+		}
 		n := 0
 		for j, mm := range w.mat {
-			if mm == DOORW {
+			if mm == DOORW && !w.gateCell[j] {
 				w.mat[j] = EMPTY
 				g.paint(j)
 				n++

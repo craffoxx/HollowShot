@@ -144,6 +144,9 @@ type World struct {
 	fossil     bool
 	hx, hy     int
 	heartCells []int
+	gates      [][]int
+	switchGate map[int]int
+	gateCell   map[int]bool
 	shape      int
 	nestPos    [][2]int
 	runePos    [][2]int
@@ -424,6 +427,7 @@ func genWorld(bi, lvl, W, H, obj int, elite bool) *World {
 	decorateBiome(w, bi)
 	decorateObjects(w, lvl)
 	decorateRooms(w)
+	placeGoal3(w, obj)
 	return w
 }
 

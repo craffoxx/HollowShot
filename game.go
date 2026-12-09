@@ -169,6 +169,11 @@ type Game struct {
 	evKind            int
 	noMerch           bool
 	bannerEv          string
+	dynT, windA       float64
+	gravDirB, floodY  float64
+	coreHP, defendT   float64
+	shotsLeft         int
+	regrow            []regrowCell
 	bannerEvT         float64
 	lavaY, lavaT      float64
 	drillX, drillY    float64
@@ -306,6 +311,9 @@ func (g *Game) maxBalls() int {
 	}
 	if g.bon(BON_FLUT) {
 		n += 6
+	}
+	if g.door.mod == MOD_SINGLE {
+		return 3
 	}
 	return maxi(2, n)
 }
@@ -467,6 +475,7 @@ func (g *Game) loadLevel() {
 		g.pendBonus = -1
 	}
 	g.goal2Start()
+	g.regrow = nil
 	g.relicLevelStart()
 	g.evDark = 0
 	g.levelModStart()
@@ -741,6 +750,9 @@ func (g *Game) floorMult() float64 { return 1 + 0.07*float64(g.floor-1) }
 func (g *Game) destroy(i int) {
 	w := g.w
 	m := w.mat[i]
+	if g.door.mod == MOD_REGROW && !mats[m].special && m != BEDROCK && len(g.regrow) < 4000 {
+		g.regrow = append(g.regrow, regrowCell{i, int(m), g.time})
+	}
 	x, y := i%w.W, i/w.W
 	// points: material value x combo multiplier x bonuses
 	pv := mats[m].val * g.mult * (1 + g.mods.points) * g.valMul * g.depthV
@@ -1296,6 +1308,12 @@ func (g *Game) fireAt(a, power float64) {
 	if g.sel >= len(g.loadout) || g.rootBalls() >= g.maxBalls() {
 		return
 	}
+	if g.door.obj == OBJ_SHOTS {
+		if g.shotsLeft <= 0 {
+			return
+		}
+		g.shotsLeft--
+	}
 	sl := g.loadout[g.sel]
 	n := 1
 	if g.bon(BON_SALVE) {
@@ -1327,6 +1345,9 @@ func (g *Game) fireAt(a, power float64) {
 
 func (g *Game) updatePlay(dt float64) {
 	w := g.w
+	if g.door.mod == MOD_TURBO && g.st == ST_PLAY {
+		dt *= 1.25
+	}
 	g.time += dt
 	g.runTime += dt
 	g.lvlT += dt
@@ -1697,6 +1718,7 @@ func (g *Game) guardInput() {
 
 func (g *Game) update(dt float64) {
 	g.ttime += dt
+	artT = g.ttime
 	g.devTick(dt)
 	if g.dev.open {
 		return

@@ -13,6 +13,10 @@ const (
 	MOD_UNSTABLE
 	MOD_GOLD
 	MOD_HASTE
+	MOD_SINGLE
+	MOD_FRAGILE
+	MOD_REGROW
+	MOD_TURBO
 	NMOD
 )
 
@@ -25,6 +29,10 @@ var modInfo = [NMOD]struct {
 	{"Instabil", "Die Decke bröckelt ständig", 0xc0a070},
 	{"Goldrausch", "Doppelte Punkte, doppelte Fäulnis", cYellow},
 	{"Hast", "30% weniger Zeit (sonst schnellere Fäulnis)", cOrange},
+	{"Sparflamme", "Höchstens 3 Kugeln gleichzeitig im Feld", 0xf0d070},
+	{"Zerbrechlich", "Jeder Abprall kostet deine Kugeln Lebenszeit", 0xa0e0f0},
+	{"Nachwachsen", "Zerstörte Pixel wachsen nach 7 s nach", 0x7ac85a},
+	{"Turbo", "Alles läuft 25% schneller", 0xff6a4a},
 }
 
 const (
@@ -53,6 +61,9 @@ func (g *Game) decorateDoors(pickR func() int) {
 			d.mod = 1 + g.rndN(NMOD-1)
 			d.reward2 = pickR()
 		}
+		if g.rnd() < 0.35 {
+			d.dyn = 1 + g.rndN(NDYN-1)
+		}
 	}
 	if g.rnd() < 0.1 {
 		g.doors[2] = Door{obj: OBJ_VAULT, biome: g.doors[2].biome, reward: R_SHARDS, reward2: -1}
@@ -69,6 +80,10 @@ func (g *Game) decorateDoors(pickR func() int) {
 // levelModStart: applied at the end of loadLevel
 func (g *Game) levelModStart() {
 	g.evT, g.evKind, g.evGold, g.evQuake, g.modT = -1, -1, 0, 0, 0
+	if g.door.obj == OBJ_BOSS || g.door.obj == OBJ_TUTORIAL || g.door.obj == OBJ_VAULT || g.door.obj == OBJ_MERCH {
+		g.door.dyn = 0
+	}
+	g.dynStart()
 	if g.dm(DM_DARK) && g.door.obj != OBJ_BOSS && g.door.obj != OBJ_TUTORIAL {
 		g.door.mod = MOD_DARK
 	}
@@ -92,11 +107,11 @@ func (g *Game) levelModStart() {
 		g.objNeed, g.objTime, g.corrStart = 0, 40, 1e9
 		return
 	}
-	if g.cu(8) && g.objTime > 0 && d.obj != OBJ_SURVIVE && d.obj != OBJ_BOSS {
+	if g.cu(8) && g.objTime > 0 && d.obj != OBJ_SURVIVE && d.obj != OBJ_BOSS && d.obj != OBJ_DEFEND {
 		g.objTime *= 0.85
 	}
 	if d.mod == MOD_HASTE {
-		if g.objTime > 0 && d.obj != OBJ_SURVIVE {
+		if g.objTime > 0 && d.obj != OBJ_SURVIVE && d.obj != OBJ_DEFEND {
 			g.objTime *= 0.7
 		}
 	}
@@ -168,6 +183,10 @@ func (g *Game) levelModTick(dt float64) {
 		g.crumble = keep
 	}
 	g.goal2Tick(dt)
+	g.dynTick(dt)
+	if len(g.regrow) > 0 {
+		g.regrowTick()
+	}
 	g.evGold -= dt
 	g.evDark -= dt
 	if g.evT > 0 {
@@ -275,6 +294,18 @@ func (g *Game) dropNearPlayer() {
 			break
 		}
 	}
+}
+
+// drawDoorDyn: living-cave badge under the modifier badge
+func drawDoorDyn(x, y, cw int, dyn int) {
+	if dyn <= 0 {
+		return
+	}
+	di := dynInfo[dyn]
+	tw := textW(di.name, 1) + 8
+	fillRect(x+cw-tw-4, y+21, tw, 11, di.col)
+	rectLine(x+cw-tw-5, y+20, tw+2, 13, cBlack)
+	drawTextC(x+cw-4-tw/2, y+23, di.name, cBlack, 1)
 }
 
 // drawDoorMod: modifier badge on a door card

@@ -165,7 +165,7 @@ func (g *Game) ballDmg(t, l int) float64 {
 	case B_SPLIT:
 		d = 2 + 0.6*L
 	case B_GHOST:
-		d = 2.2 + 0.7*L
+		d = 1.4 + 0.45*L
 	case B_VOID:
 		d = 0.7 + 0.3*L
 	case B_PRISM:
@@ -287,7 +287,7 @@ func (g *Game) spawnBall(sl Slot, x, y, ang float64) *Ball {
 	case B_BOMB:
 		b.charges = 2 + l
 	case B_GHOST:
-		b.maxAge = (3 + 0.8*float64(l)) * g.mods.life
+		b.maxAge = (2.4 + 0.5*float64(l)) * g.mods.life
 	case B_VOID:
 		b.maxAge = (2.5 + 0.6*float64(l)) * g.mods.life
 	}
@@ -503,11 +503,11 @@ func (g *Game) updateBall(b *Ball, dt float64) {
 			if b.t == B_GHOST && ci != b.lastCell {
 				b.lastCell = ci
 				if w.mat[ci] != EMPTY {
-					b.life -= 0.5 // decomposing costs lifetime
+					b.life -= 0.8 // decomposing costs lifetime
 				}
 				g.damage(ci, g.bd(b))
-				if g.rnd() < 0.5 {
-					g.damage(ci+[]int{1, -1, w.W, -w.W}[g.rndN(4)], g.bd(b)*0.6)
+				if g.rnd() < 0.3 {
+					g.damage(ci+[]int{1, -1, w.W, -w.W}[g.rndN(4)], g.bd(b)*0.5)
 				}
 			}
 			if b.bossCD <= 0 {
@@ -610,6 +610,9 @@ func (g *Game) afterBounce(b *Ball, axis int) {
 	if newTypeOf[b.t] != nil {
 		g.newBounce(b, axis)
 		g.reworkBounce(b)
+		if g.door.mod == MOD_FRAGILE {
+			b.life -= 0.35
+		}
 	}
 	if g.rnd() < 0.5 && len(g.parts) < 1400 {
 		g.burst(b.x, b.y, 2, cWhite, b.v.look.c1, 10, 20, 0.25, 2)

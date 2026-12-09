@@ -162,6 +162,9 @@ func (g *Game) updateEnemies(dt float64) {
 		e.t += dt
 		e.hurtT -= dt
 		dx, dy := g.lx-e.x, g.ly-e.y
+		if g.door.obj == OBJ_DEFEND {
+			dx, dy = float64(g.w.hx)+0.5-e.x, float64(g.w.hy)+0.5-e.y
+		}
 		dist := math.Hypot(dx, dy)
 		switch e.kind {
 		case EN_BAT:

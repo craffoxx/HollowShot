@@ -354,6 +354,7 @@ func (g *Game) renderPlay() {
 	g.drawFalls()
 	g.drawPortals()
 	g.drawDrill()
+	g.drawGoal3()
 	g.drawLavaLine()
 	for _, b := range g.balls {
 		g.drawBall(b)
@@ -1098,6 +1099,7 @@ func (g *Game) renderDoors() {
 			drawTextC(x+cw-21, y+8, "ELITE", cWhite, 1)
 		}
 		drawDoorMod(x, y, cw, d.mod)
+		drawDoorDyn(x, y, cw, d.dyn)
 		drawTextC(x+cw/2, y+ch-12, fmt.Sprintf("[%d]", k+1), cGrey2, 1)
 		if hov && in.lPress {
 			g.pickDoor(k)

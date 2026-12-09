@@ -57,6 +57,7 @@ func placeGoal2(w *World, obj int) {
 // goal2Start: runs at the end of loadLevel
 func (g *Game) goal2Start() {
 	w := g.w
+	g.goal3Start()
 	switch g.door.obj {
 	case OBJ_ESCAPE:
 		g.objTime = math.Round(timeLimit(g.floor) * 0.6)
@@ -74,6 +75,7 @@ func (g *Game) goal2Start() {
 
 func (g *Game) goal2Tick(dt float64) {
 	w := g.w
+	g.goal3Tick(dt)
 	switch g.door.obj {
 	case OBJ_ESCAPE:
 		g.modT += dt
@@ -192,6 +194,9 @@ func (g *Game) heartLeft() int {
 
 func (g *Game) goal2Progress() (float64, string, bool) {
 	w := g.w
+	if p, s, ok := g.goal3Progress(); ok {
+		return p, s, ok
+	}
 	switch g.door.obj {
 	case OBJ_ESCAPE:
 		d := math.Hypot(float64(w.ex)-g.lx, float64(w.ey)-g.ly)
@@ -216,6 +221,7 @@ func (g *Game) goal2Progress() (float64, string, bool) {
 
 func (g *Game) goal2Check(dt float64) {
 	w := g.w
+	g.goal3Check(dt)
 	switch g.door.obj {
 	case OBJ_ESCAPE, OBJ_RISE:
 		if g.door.obj == OBJ_ESCAPE {
@@ -242,6 +248,9 @@ func (g *Game) goal2Check(dt float64) {
 
 func (g *Game) goal2Target() (float64, float64, bool) {
 	w := g.w
+	if x, y, ok := g.goal3Target(); ok {
+		return x, y, ok
+	}
 	switch g.door.obj {
 	case OBJ_ESCAPE, OBJ_RISE:
 		return float64(w.ex) + 0.5, float64(w.ey) + 0.5, true

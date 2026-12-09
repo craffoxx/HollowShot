@@ -8,6 +8,21 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.23.0-beta", []string{
+		"Mehr Abwechslung in den Höhlen - ab Stufe 4 gibt es 4 neue Ziele:",
+		"  Abstieg (harte Schichten bis ganz nach unten), Verteidigung",
+		"  (beschütze den Kristall), Präzision (abgezählte Kugeln) und",
+		"  Kammern (jeder Schalter öffnet nur das nächste Tor).",
+		"Lebendige Höhlen ab Stufe 3: Wandernde Wände, Strömung,",
+		"  Schwerkraft-Wechsel, Einsturzgefahr und steigendes Wasser.",
+		"  Die Türkarte zeigt dir vorher, was dich erwartet.",
+		"Neue Ebenen-Regeln: Sparflamme, Zerbrechlich, Nachwachsen, Turbo.",
+		"Geisterkugeln (alle Varianten) schwächer: weniger Schaden,",
+		"  kürzere Lebensdauer, Gestein zehrt stärker an ihnen.",
+		"Händler: kein Kasten mehr hinter den Kugeln.",
+		"Artefakte im neuen Look: Schattierung, Glanz, seltene leuchten,",
+		"  legendäre funkeln.",
+	}},
 	{"1.22.0-beta", []string{
 		"Alle 300 Kugeln neu ausgewürfelt: die neuen Eigenschaften",
 		"  (Lanzenstoß, Mond, Feuerspur ...) gibt es jetzt überall.",

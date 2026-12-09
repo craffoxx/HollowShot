@@ -206,6 +206,9 @@ var artIcons = [NICON][]string{
 }
 
 // drawArtIcon draws an artifact icon centred at (cx, cy); s = pixel size of one icon cell
+// artT: animation clock for artifact icons (set every frame)
+var artT float64
+
 func drawArtIcon(cx, cy, s int, a *Artifact) {
 	if a == nil {
 		return
@@ -214,13 +217,37 @@ func drawArtIcon(cx, cy, s int, a *Artifact) {
 	c1 := a.c1
 	pal := map[byte]uint32{'K': cBlack, '1': c1, '2': shade(c1, -50), '3': mix(c1, cWhite, 0.45), 'G': a.c2, 'W': cWhite, 'M': 0x8a5a2e}
 	x0, y0 := cx-5*s, cy-5*s
+	t := artT + float64(a.id%17)*0.37 // every artifact moves a little out of step
+	// rare artifacts glow like rare balls
+	if a.rarity >= RAR_EPIC && s >= 2 {
+		blendCircle(float64(cx), float64(cy), float64(6*s)+math.Sin(t*3)*0.8, rarInfo[a.rarity].col, 0.22)
+	}
+	// a shine sweeps diagonally over the body every few seconds
+	sweep := math.Mod(t*0.7, 2.2)*16 - 4
 	for y, row := range ic {
 		for x := 0; x < len(row) && x < 10; x++ {
 			ch := row[x]
 			if ch == '.' {
 				continue
 			}
-			fillRect(x0+x*s, y0+y*s, s, s, pal[ch])
+			c := pal[ch]
+			if ch != 'K' {
+				// soft lighting from the top left like the balls
+				c = mix(c, cBlack, math.Max(0, float64(x+y)-11)*0.04)
+				if d := math.Abs(float64(x+y) - sweep); d < 1.2 && s >= 2 {
+					c = mix(c, cWhite, 0.55*(1.2-d))
+				}
+			}
+			fillRect(x0+x*s, y0+y*s, s, s, c)
+		}
+	}
+	// legendary artifacts sparkle
+	if a.rarity >= RAR_LEGEND && s >= 2 {
+		k := int(t * 2.5)
+		if int(t*10)%10 < 4 {
+			sx, sy := x0+((k*7)%10)*s, y0+((k*3)%10)*s
+			fillRect(sx, sy-s/2, 1, s+1, cWhite)
+			fillRect(sx-s/2, sy, s+1, 1, cWhite)
 		}
 	}
 	if a.pur > 0 { // purified by the Paria ball: little red eye mark

@@ -320,7 +320,7 @@ func (g *Game) renderMerchant() {
 			}
 			c := o.ball.look.c1
 			// glow under the ball
-			blendRect(bx-10, int(by)-10, 20, 20, c, 0.08)
+			blendCircle(float64(bx), by, 11, c, 0.1)
 			drawBallTex(float64(bx), by, 8, o.ball, tick)
 			if hov {
 				tt, td, tc = o.ball.name, "Kugel · "+rarInfo[o.ball.rarity].name+"\n"+o.ball.desc(), rarInfo[o.ball.rarity].col

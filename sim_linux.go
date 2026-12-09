@@ -1100,7 +1100,7 @@ func main() {
 	}
 	if os.Getenv("GOALTEST") != "" {
 		resizeFB(640, 380)
-		for _, ob := range []int{OBJ_ESCAPE, OBJ_RISE, OBJ_DRILL, OBJ_HEART} {
+		for _, ob := range []int{OBJ_ESCAPE, OBJ_RISE, OBJ_DRILL, OBJ_HEART, OBJ_DESCENT, OBJ_DEFEND, OBJ_SHOTS, OBJ_ROOMS} {
 			rand.Seed(int64(400 + ob))
 			g := newGame()
 			g.meta.TutDone, g.meta.Runs, g.meta.SeenVer = true, 5, gameVersion
@@ -1127,8 +1127,14 @@ func main() {
 			fmt.Printf("%-15s nach 40s: %.0f%% %s  st=%d\n", objInfo[ob].name, p*100, txt, g.st)
 			// force completion paths
 			switch ob {
-			case OBJ_ESCAPE, OBJ_RISE:
+			case OBJ_ESCAPE, OBJ_RISE, OBJ_DESCENT, OBJ_ROOMS:
 				g.lx, g.ly = float64(g.w.ex)+0.5, float64(g.w.ey)+0.5
+			case OBJ_DEFEND:
+				g.objTime = 0
+			case OBJ_SHOTS:
+				for _, i := range g.w.heartCells {
+					g.damage(i, 1e9)
+				}
 			case OBJ_DRILL:
 				g.drillY = g.objNeed
 			case OBJ_HEART:
@@ -1140,6 +1146,48 @@ func main() {
 				g.update(1.0 / 60)
 			}
 			fmt.Println("  abgeschlossen:", g.objDone)
+		}
+		return
+	}
+	if os.Getenv("DYNTEST") != "" {
+		resizeFB(640, 380)
+		for k := 1; k < NDYN+NMOD-1; k++ {
+			rand.Seed(int64(900 + k))
+			g := newGame()
+			g.meta.TutDone, g.meta.Runs, g.meta.SeenVer = true, 5, gameVersion
+			g.newRun()
+			g.floor = 8
+			d := Door{obj: OBJ_POINTS, biome: 2, reward: R_SHARDS, reward2: -1}
+			name := ""
+			if k < NDYN {
+				d.dyn, name = k, dynInfo[k].name
+			} else {
+				d.mod = k - NDYN + 1
+				name = modInfo[d.mod].name
+			}
+			g.door = d
+			g.loadLevel()
+			g.st = ST_PLAY
+			hurts := 0
+			for f := 0; f < 60*30 && g.st == ST_PLAY; f++ {
+				if g.hearts < g.maxHearts {
+					hurts++
+				}
+				g.hearts = g.maxHearts
+				if f%30 == 0 {
+					tx, ty, _ := g.target()
+					g.fireAt(math.Atan2(ty-g.ly, tx-g.lx)+g.rnd()-0.5, 1)
+					g.fireCD = 0
+				}
+				g.update(1.0 / 60)
+				if f == 60*12 {
+					g.banner = 0
+					g.render()
+					shot(fmt.Sprintf("/tmp/dyn%d.png", k))
+				}
+			}
+			p, _ := g.objProgress()
+			fmt.Printf("%-20s 30s: Punkte %.0f%%  Treffer %d  Kugeln %d  regrow %d\n", name, p*100, hurts, len(g.balls), len(g.regrow))
 		}
 		return
 	}
