@@ -8,6 +8,11 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.23.1-beta", []string{
+		"Leerenkugeln (Schwarzes Loch, alle Varianten) deutlich schwächer:",
+		"  kleinerer Sog, weniger Schaden an Pixeln und Bossen,",
+		"  kürzere Lebensdauer. Gilt auch für die Löcher der Schwarzen Perle.",
+	}},
 	{"1.23.0-beta", []string{
 		"Mehr Abwechslung in den Höhlen - ab Stufe 4 gibt es 4 neue Ziele:",
 		"  Abstieg (harte Schichten bis ganz nach unten), Verteidigung",

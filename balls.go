@@ -289,7 +289,7 @@ func (g *Game) spawnBall(sl Slot, x, y, ang float64) *Ball {
 	case B_GHOST:
 		b.maxAge = (2.4 + 0.5*float64(l)) * g.mods.life
 	case B_VOID:
-		b.maxAge = (2.5 + 0.6*float64(l)) * g.mods.life
+		b.maxAge = (2.0 + 0.45*float64(l)) * g.mods.life
 	}
 	if v.has(T_EWIG) {
 		b.life *= 2
@@ -850,7 +850,7 @@ func (g *Game) ballTick(b *Ball, dt float64) {
 		}
 	}
 	if b.t == B_VOID {
-		r := 1.2 + 0.3*L
+		r := 1.0 + 0.22*L
 		if len(g.parts) < 1500 {
 			for k := 0; k < 2; k++ {
 				a := g.rnd() * 6.283
@@ -869,14 +869,14 @@ func (g *Game) ballTick(b *Ball, dt float64) {
 				for dx := -ri; dx <= ri; dx++ {
 					fx, fy := float64(cx+dx)+0.5-b.x, float64(cy+dy)+0.5-b.y
 					if fx*fx+fy*fy <= r*r && w.in(cx+dx, cy+dy) {
-						g.damage(w.idx(cx+dx, cy+dy), g.bd(b)*0.45)
+						g.damage(w.idx(cx+dx, cy+dy), g.bd(b)*0.3)
 						if w.mat[w.idx(cx+dx, cy+dy)] != EMPTY {
-							b.life -= 0.15 // every swallowed pixel costs lifetime
+							b.life -= 0.25 // every swallowed pixel costs lifetime
 						}
 					}
 				}
 			}
-			g.bossAreaDamage(b.x, b.y, r, g.bd(b)*2)
+			g.bossAreaDamage(b.x, b.y, r, g.bd(b)*1.3)
 			g.projAreaClear(b.x, b.y, r)
 		}
 	}
