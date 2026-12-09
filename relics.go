@@ -110,7 +110,7 @@ var relics = [NREL]relicDef{
 	R_STURMGLAS:       {"Sturmglas", 2, IC_CRYSTAL, 0xe8e060, 1.5, "Alle 6 Sekunden schlägt ein Blitz in den Boss oder nahe Pixel."},
 	R_LEUCHTTURM:      {"Leuchtturm", 0, IC_LANTERN, 0xfff0a0, 1.2, "Alle 8 Sekunden reinigt eine Lichtwelle die Fäulnis um dich."},
 	R_RUECKKEHR:       {"Rückkehrfeder", 1, IC_FEATHER, 0x6ae0c0, 1.8, "Kugeln kehren nach Ablauf ihrer Zeit einmal zu dir zurück."},
-	R_SPIEGELSCHERBE:  {"Spiegelscherbe", 1, IC_MIRROR, 0xd8e8ff, 1.8, "12% Chance, einen Treffer komplett abzuwehren."},
+	R_SPIEGELSCHERBE:  {"Zeitspiegel", 1, IC_MIRROR, 0xd8e8ff, 1.8, "12% Chance, einen Treffer abzuwehren. Deine Kugeln fangen Bossgeschosse in ihrer Nähe ab und verlangsamen die übrigen."},
 	R_SCHWARZEPERLE:   {"Schwarze Perle", 1, IC_AMULET, 0x5a2a7a, 1.7, "Je 400 zerstörte Pixel öffnet sich ein kurzes schwarzes Loch."},
 	R_ZWILLINGSSTERN:  {"Zwillingsstern", 0, IC_CRYSTAL, 0xffe0a0, 1.6, "Jeder Schuss feuert zusätzlich eine kleine Begleitkugel."},
 	R_KANONENROHR:     {"Kanonenrohr", 2, IC_SCEPTER, 0x6a6a7a, 1.5, "Der erste Treffer jeder Kugel richtet doppelten Schaden an."},
@@ -160,7 +160,7 @@ func buildRelicCatalog() {
 		for tries := 0; tries < 80; tries++ {
 			var s int
 			if r.Float64() < 0.15 {
-				s = S_TYPE + r.Intn(NB-1)
+				s = S_TYPE + r.Intn(B_PARIA)
 			} else {
 				s = r.Intn(S_TYPE)
 			}
@@ -413,7 +413,7 @@ func (g *Game) relicBallEnd(b *Ball) {
 		g.explode(b.x, b.y, 2+g.mods.expl, g.bd(b)*1.5, 0xb0b0c0)
 	}
 	if g.rel(R_RUECKKEHR) && !b.returned && b.ck == CK_NONE && !b.child {
-		c := g.spawnBall(Slot{b.v, b.lvl}, g.lx, g.ly, g.rnd()*6.283)
+		c := g.spawnBall(Slot{b.v, b.lvl, false}, g.lx, g.ly, g.rnd()*6.283)
 		c.returned = true
 		c.life *= 0.5
 		c.maxAge *= 0.5
@@ -459,7 +459,7 @@ func (g *Game) relicDestroy(i, m int, poisoned bool) {
 	}
 	if g.rel(R_SCHWARZEPERLE) && p%400 == 0 {
 		if v := plainBall(B_VOID); v != nil {
-			b := g.spawnBall(Slot{v, 2}, x, y, 0)
+			b := g.spawnBall(Slot{v, 2, false}, x, y, 0)
 			b.vx, b.vy = 0, 0
 			b.maxAge = 3
 			b.child = true
@@ -468,7 +468,7 @@ func (g *Game) relicDestroy(i, m int, poisoned bool) {
 	if g.rel(R_STERNENSTAUB) && p%60 == 0 {
 		if v := plainBall(B_METEOR); v != nil {
 			sx := g.lx + (g.rnd()-0.5)*16
-			b := g.spawnBall(Slot{v, 2}, sx, math.Max(2, g.ly-14), math.Pi/2)
+			b := g.spawnBall(Slot{v, 2, false}, sx, math.Max(2, g.ly-14), math.Pi/2)
 			b.child = true
 		}
 	}
@@ -545,6 +545,9 @@ func (g *Game) relicLevelDone() {
 	if g.rel(R_SCHMIEDEHAMMER) && len(g.loadout) > 0 && g.rnd() < 0.35 {
 		k := g.rndN(len(g.loadout))
 		g.loadout[k].lvl++
+		if g.loadout[k].lvl == 5 {
+			g.offerEvolution(k)
+		}
 		g.toast("Schmiedehammer: "+g.loadout[k].v.name+" steigt auf!", cGrey3)
 	}
 	if g.rel(R_GOLDGANS) {

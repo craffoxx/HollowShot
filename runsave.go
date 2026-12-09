@@ -11,6 +11,7 @@ import (
 
 type runSlot struct {
 	ID, Lvl int
+	Evo     bool `json:",omitempty"`
 }
 
 type runArt struct {
@@ -71,7 +72,7 @@ func (g *Game) saveRun() {
 		r.Dmg[v.id] += d
 	}
 	for _, sl := range g.loadout {
-		r.Loadout = append(r.Loadout, runSlot{sl.v.id, sl.lvl})
+		r.Loadout = append(r.Loadout, runSlot{sl.v.id, sl.lvl, sl.evo})
 	}
 	for _, st := range g.arts {
 		r.Arts = append(r.Arts, runArt{st.a.id, st.n})
@@ -121,7 +122,7 @@ func (g *Game) continueRun(r *RunSave) bool {
 		if s.ID < 0 || s.ID >= len(ballCatalog) {
 			continue
 		}
-		g.loadout = append(g.loadout, Slot{ballCatalog[s.ID], maxi(1, s.Lvl)})
+		g.loadout = append(g.loadout, Slot{ballCatalog[s.ID], maxi(1, s.Lvl), s.Evo})
 	}
 	if len(g.loadout) == 0 {
 		return false

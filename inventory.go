@@ -52,6 +52,7 @@ func (g *Game) recalc() {
 		}
 	}
 	g.recalcRelics()
+	g.applyResonances()
 	g.applySynergies()
 	g.applyMastery()
 	g.maxHearts = maxi(1, 3+minI(m["heart"], 2)+g.extraHearts+g.mods.hearts+g.devHearts)
@@ -134,6 +135,9 @@ func (g *Game) addBall(v *BallVar, announce bool) bool {
 		if sl.v == v {
 			if g.loadout[k].lvl < 5 {
 				g.loadout[k].lvl++
+				if g.loadout[k].lvl == 5 {
+					g.offerEvolution(k)
+				}
 			}
 			if announce {
 				g.toast(fmt.Sprintf("%s: Stufe %d", v.name, g.loadout[k].lvl), rarInfo[v.rarity].col)
@@ -147,7 +151,7 @@ func (g *Game) addBall(v *BallVar, announce bool) bool {
 		}
 		return false
 	}
-	g.loadout = append(g.loadout, Slot{v, 1})
+	g.loadout = append(g.loadout, Slot{v, 1, false})
 	if announce {
 		g.toast(rarInfo[v.rarity].name+": "+v.name, rarInfo[v.rarity].col)
 	}
@@ -221,7 +225,7 @@ func (g *Game) doSwap(i int) {
 			g.markBall(v)
 			g.splitters += sellBall(g.loadout[i])
 			g.toast("Ersetzt: "+g.loadout[i].v.name, cGrey3)
-			g.loadout[i] = Slot{v, 1}
+			g.loadout[i] = Slot{v, 1, false}
 		}
 	} else if a := g.swapArt; a != nil {
 		if i < 0 {

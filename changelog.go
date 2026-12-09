@@ -8,6 +8,20 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.21.0-beta", []string{
+		"Kugel-Umbau: 9 neue Kugeln - Fernzünder (2. Klick zündet),",
+		"  Phönix, Gewitter, Lawine, Tesla, Gletscher, Reiniger, Lava",
+		"  und Wasser (fließt, gefriert bei Frost, leitet Blitz).",
+		"Element-Tags und Resonanz: 2 oder 3 Kugeln eines Elements geben",
+		"  Boni (Chips über der Leiste). Die Würfelkugel zählt als Joker.",
+		"Entwicklungen: Bohr-, Gift-, Sporen- und Ankerkugel können sich",
+		"  auf Stufe 5 weiterentwickeln.",
+		"11 Kugelarten sind jetzt Eigenschaften (Lanzenstoß, Kreuzschlag,",
+		"  Hammerschlag, Wucht, Querschläger, Mond, Feuerspur).",
+		"Spiegel- und Zeitkugel sind jetzt das Relikt \"Zeitspiegel\".",
+		"Abgeschwächt: Paria, Leere, Geist, Mampf, Plasma, Bombe, Mine,",
+		"  Feuerwerk. Deine Sammlung bleibt erhalten.",
+	}},
 	{"1.20.5-beta", []string{
 		"Tages- und Wochen-Run ohne Glück: jeder Zufallswurf im Level",
 		"  (Krits, Truhen, Drops, Ereignisse, Boss-Muster) ist für alle",

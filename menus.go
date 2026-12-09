@@ -303,12 +303,25 @@ func (g *Game) renderBook() {
 			drawText(bx+210, y+5, clip(mi.desc, bw-220), cWhite, 1)
 		}
 	case BOOK_BALLS, BOOK_ARTS:
-		n := len(ballCatalog)
-		found := len(g.foundB)
+		var ids []int
+		found := 0
 		title := "KUGELBUCH"
 		if g.bookTab == BOOK_ARTS {
-			n, found, title = len(artCatalog), len(g.foundA), "ARTEFAKTBUCH"
+			title, found = "ARTEFAKTBUCH", len(g.foundA)
+			for i := range artCatalog {
+				ids = append(ids, i)
+			}
+		} else {
+			for i, v := range ballCatalog {
+				if !v.retired { // retired types are hidden from the book
+					ids = append(ids, i)
+					if g.foundB[i] {
+						found++
+					}
+				}
+			}
 		}
+		n := len(ids)
 		drawText(bx+12, cy, fmt.Sprintf("%s  ·  %d von %d gefunden", title, found, n), cWhite, 1)
 		cell := 20
 		cols := (bw - 24) / cell
@@ -316,10 +329,6 @@ func (g *Game) renderBook() {
 		perPage := cols * rows
 		pages = (n + perPage - 1) / perPage
 		start := g.bookPage * perPage
-		ids := make([]int, n)
-		for i := range ids {
-			ids[i] = i
-		}
 		// sort by rarity, then id, so the book reads from common to legendary
 		sort.SliceStable(ids, func(a, b int) bool {
 			if g.bookTab == BOOK_BALLS {

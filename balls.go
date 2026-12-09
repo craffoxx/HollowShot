@@ -65,6 +65,16 @@ const (
 	B_SCHWARM
 	B_LEIT
 	B_PARIA
+	// v1.21 types (after Paria so old catalog ids stay stable)
+	B_ZUENDER
+	B_PHOENIX
+	B_GEWITTER
+	B_LAWINE
+	B_TESLA
+	B_GLETSCHER
+	B_REINIGER
+	B_LAVA
+	B_WASSER
 	NB
 )
 
@@ -89,7 +99,7 @@ var ballDefs = [NB]BallDef{
 	{"Geisterkugel", 0xa8a8c8, 45, 30, "Gleitet durch alles hindurch und zersetzt, was sie streift."},
 	{"Leerenkugel", 0x8a4ab0, 70, 10, "Ein langsames schwarzes Loch, das alles in seiner Nähe verschlingt."},
 	{"Prismakugel", 0xffffff, 60, 38, "Feuert rotierende Laserstrahlen in vier Richtungen."},
-	B_PARIA: {"Paria-Kugel", 0x9a1030, 45, 44, "Wird pro Nachteil um 30% stärker. Solange du sie trägst, werden alle neuen Nachteile zu Vorteilen umgekehrt - und zählen trotzdem für ihren Bonus."},
+	B_PARIA: {"Paria-Kugel", 0x9a1030, 45, 44, "Wird pro Nachteil um 30% stärker. Nachteile bleiben ein echter Preis."},
 }
 
 type Ball struct {
@@ -259,7 +269,7 @@ func (g *Game) bd(b *Ball) float64 {
 
 func (g *Game) spawnBall(sl Slot, x, y, ang float64) *Ball {
 	v := sl.v
-	t := v.base
+	t := slotBase(sl)
 	l := maxi(sl.lvl, 1)
 	sp := ballDefs[t].speed * g.mods.speed * traitMul(v, T_FLINK, T_TRAEGE, 1.25, 0.7)
 	b := &Ball{t: t, v: v, x: x, y: y, vx: math.Cos(ang) * sp, vy: math.Sin(ang) * sp, lvl: l, maxAge: 14, lastCell: -1, target: -1}
@@ -412,6 +422,10 @@ func (g *Game) updateBall(b *Ball, dt float64) {
 		return
 	}
 	b.age += dt
+	if (b.age > b.maxAge || b.life <= 0) && b.t == B_PHOENIX && b.n == 0 {
+		b.n, b.age, b.life = 1, 0, math.Max(b.life, 0)+20+4*float64(b.lvl)
+		g.burst(b.x, b.y, 16, cYellow, cOrange, 18, -6, 0.6, 2)
+	}
 	if b.age > b.maxAge || b.life <= 0 {
 		b.dead = true
 		g.burst(b.x, b.y, 8, cWhite, b.v.look.c1, 10, 0, 0.35, 2)
@@ -441,9 +455,11 @@ func (g *Game) updateBall(b *Ball, dt float64) {
 	g.valMul *= g.modValMul()
 	defer func() { g.valMul, g.critAdd = 1, 0 }()
 	g.traitTick(b, dt)
+	g.reworkTraitTick(b, dt)
 	g.ballTick(b, dt)
 	if newTypeOf[b.t] != nil {
 		g.newTick(b, dt)
+		g.reworkTick(b, dt)
 		if b.dead {
 			return
 		}
@@ -486,6 +502,9 @@ func (g *Game) updateBall(b *Ball, dt float64) {
 			ci := iy*w.W + ix
 			if b.t == B_GHOST && ci != b.lastCell {
 				b.lastCell = ci
+				if w.mat[ci] != EMPTY {
+					b.life -= 0.5 // decomposing costs lifetime
+				}
 				g.damage(ci, g.bd(b))
 				if g.rnd() < 0.5 {
 					g.damage(ci+[]int{1, -1, w.W, -w.W}[g.rndN(4)], g.bd(b)*0.6)
@@ -561,7 +580,7 @@ func (g *Game) ballHitBoss(b *Ball, part int) {
 	b.squash = 0.4
 	switch b.t {
 	case B_BOMB:
-		g.explode(b.x, b.y, 2+L*0.6, d, cRedL)
+		g.explode(b.x, b.y, 1.6+L*0.4, d*0.75, cRedL)
 		b.charges--
 		if b.charges <= 0 {
 			b.dead = true
@@ -590,6 +609,7 @@ func (g *Game) afterBounce(b *Ball, axis int) {
 	g.relicBounce(b)
 	if newTypeOf[b.t] != nil {
 		g.newBounce(b, axis)
+		g.reworkBounce(b)
 	}
 	if g.rnd() < 0.5 && len(g.parts) < 1400 {
 		g.burst(b.x, b.y, 2, cWhite, b.v.look.c1, 10, 20, 0.25, 2)
@@ -610,6 +630,10 @@ func (g *Game) afterBounce(b *Ball, axis int) {
 // returns true if the ball passes through (no bounce)
 func (g *Game) ballHit(b *Ball, ci int) bool {
 	w := g.w
+	if ci >= 0 && w.mat[ci] == WATER {
+		g.waterHit(b, ci)
+		return true
+	}
 	if ci < 0 || w.mat[ci] == BEDROCK {
 		return false
 	}
@@ -619,8 +643,10 @@ func (g *Game) ballHit(b *Ball, ci int) bool {
 	}
 	isNew := newTypeOf[b.t] != nil
 	if isNew {
-		d *= g.newHitMul(b, ci)
+		d *= g.newHitMul(b, ci) * g.reworkHitMul(b)
+		g.reworkHit(b, ci, d)
 	}
+	g.reworkTraitHit(b, ci, d)
 	d *= g.relicHitMul(b, ci)
 	d *= g.biomeBallHit(b, ci)
 	if g.relicPierce(b) {
@@ -641,7 +667,7 @@ func (g *Game) ballHit(b *Ball, ci int) bool {
 		}
 		return false
 	case B_BOMB:
-		g.explode(b.x, b.y, 2+L*0.6+g.mods.expl, d, cRedL)
+		g.explode(b.x, b.y, 1.6+L*0.4+g.mods.expl, d*0.75, cRedL)
 		b.charges--
 		if b.charges <= 0 {
 			b.dead = true
@@ -821,7 +847,7 @@ func (g *Game) ballTick(b *Ball, dt float64) {
 		}
 	}
 	if b.t == B_VOID {
-		r := 1.6 + 0.45*L
+		r := 1.2 + 0.3*L
 		if len(g.parts) < 1500 {
 			for k := 0; k < 2; k++ {
 				a := g.rnd() * 6.283
@@ -840,7 +866,10 @@ func (g *Game) ballTick(b *Ball, dt float64) {
 				for dx := -ri; dx <= ri; dx++ {
 					fx, fy := float64(cx+dx)+0.5-b.x, float64(cy+dy)+0.5-b.y
 					if fx*fx+fy*fy <= r*r && w.in(cx+dx, cy+dy) {
-						g.damage(w.idx(cx+dx, cy+dy), g.bd(b))
+						g.damage(w.idx(cx+dx, cy+dy), g.bd(b)*0.6)
+						if w.mat[w.idx(cx+dx, cy+dy)] != EMPTY {
+							b.life -= 0.15 // every swallowed pixel costs lifetime
+						}
 					}
 				}
 			}

@@ -78,6 +78,15 @@ var newBallTypes = []newBallType{
 	{B_SENKBLEI, "Senkbleikugel", "Fällt nach unten und bohrt sich dabei senkrecht durch das Gestein.", 0x5a5a6a, 36, 32, 1.4, 0.5, 18, 5, 0.9, 1.8, 43, []string{"senkblei", "lot", "gewicht", "bleifuß"}, []int{T_SCHWER}},
 	{B_SCHATZ, "Schatzkugel", "Findet beim Graben immer wieder Splitter - an Erz und Kristallen besonders oft.", 0xffd860, 40, 34, 0.9, 0.35, 18, 5, 0.9, 1.6, 44, []string{"schatz", "beute", "taler", "dukat"}, nil},
 	{B_SCHWARM, "Schwarmkugel", "Entlässt im Flug kleine Bienen, die selbstständig Pixel und Bosse angreifen.", 0xe8c020, 38, 36, 0.9, 0.35, 18, 5, 1.1, 2.0, 45, []string{"schwarm", "biene", "stock", "imme"}, nil},
+	{B_ZUENDER, "Fernzünder", "Bleibt scharf, bis du noch einmal klickst - dann explodiert sie. Belohnt gutes Timing.", 0xff8040, 34, 32, 0.6, 0.25, 22, 6, 1.0, 1.9, 47, []string{"zünder", "lunte", "sprengsatz", "zündkapsel"}, []int{T_EXPLOSIV}},
+	{B_PHOENIX, "Phönixkugel", "Verglüht am Ende ihrer Zeit - und wird einmal mit frischer Kraft neu geboren.", 0xff9a30, 40, 36, 1.0, 0.4, 20, 6, 1.1, 2.0, 48, []string{"phönix", "asche", "feuervogel", "glut"}, []int{T_EWIG}},
+	{B_GEWITTER, "Gewitterkugel", "Lädt sich bei jedem Abprall auf und entlädt sich nach 10 Ladungen in einem Donnerschlag.", 0xe8e060, 40, 34, 0.9, 0.35, 22, 7, 1.0, 1.8, 49, []string{"gewitter", "donner", "sturm", "wolke"}, []int{T_GELADEN}},
+	{B_LAWINE, "Lawinenkugel", "Rollt bergab und wird dabei immer größer, schneller und härter.", 0xd8f0ff, 30, 32, 0.8, 0.3, 22, 6, 1.0, 1.8, 50, []string{"lawine", "schneeball", "rollbrocken", "geröll"}, []int{T_SCHWER, T_GROSS}},
+	{B_TESLA, "Teslakugel", "Setzt sich als Spule fest. Zwischen deinen Spulen springen Blitze über.", 0x60c8ff, 36, 36, 0.7, 0.3, 30, 6, 1.1, 2.0, 51, []string{"spule", "tesla", "funke", "induktor"}, []int{T_GELADEN}},
+	{B_GLETSCHER, "Gletscherkugel", "Lässt bei jedem Treffer Eiswände wachsen, die Bossgeschosse aufhalten.", 0xa8e8ff, 36, 32, 0.9, 0.35, 20, 6, 0.9, 1.7, 52, []string{"gletscher", "eisberg", "frostwall", "firn"}, []int{T_EISIG}},
+	{B_REINIGER, "Reinigerkugel", "Wandelt Fäulnis in Punkte und Splitter um, statt sie nur zu zerstören.", 0x80f0c0, 40, 30, 0.9, 0.35, 20, 6, 0.9, 1.7, 53, []string{"reiniger", "läuterer", "heiler", "besen"}, []int{T_LAEUTERND}},
+	{B_LAVA, "Lavakugel", "Schmilzt das Gestein unter sich, glühende Tropfen brennen sich nach unten durch.", 0xff6a20, 36, 32, 1.0, 0.4, 18, 5, 1.0, 1.8, 54, []string{"lava", "magma", "glutstrom", "schlacke"}, []int{T_BRENNEND}},
+	{B_WASSER, "Wasserkugel", "Flutet Gänge mit Wasser. Frost lässt es gefrieren, Blitz leitet es weiter, Feuer verdampft es.", 0x4a9ae8, 40, 32, 0.7, 0.3, 22, 6, 1.0, 1.8, 55, []string{"welle", "flut", "quelle", "tropfen"}, nil},
 	{B_LEIT, "Leitkugel", "Zieht deine anderen Kugeln magisch an und bündelt so ihre Kraft.", 0x40ffa0, 40, 32, 1.0, 0.4, 20, 6, 0.9, 1.7, 46, []string{"leitstern", "bake", "lotse", "funkfeuer"}, nil},
 }
 
@@ -286,7 +295,7 @@ func (g *Game) newMove(b *Ball, s float64) bool {
 		ci := iy*w.W + ix
 		if ci != b.lastCell && w.mat[ci] != EMPTY {
 			b.n++
-			b.scale = math.Min(2.2, 1+float64(b.n)*0.04)
+			b.scale = math.Min(1.8, 1+float64(b.n)*0.04)
 			b.life -= 0.8
 		}
 		b.lastCell = ci
@@ -476,7 +485,7 @@ func (g *Game) newTick(b *Ball, dt float64) {
 			cols := []uint32{cRedL, cYellow, cGreen, cTeal, cPink, cOrange, cWhite, cPurple}
 			for k := 0; k < 8; k++ {
 				a := float64(k)*math.Pi/4 + g.rnd()*0.3
-				if c := g.spawnChild(b, CK_SHARD, b.x, b.y, math.Cos(a)*30, math.Sin(a)*30, g.bd(b)*0.8, 3, 2.5); c != nil {
+				if c := g.spawnChild(b, CK_SHARD, b.x, b.y, math.Cos(a)*30, math.Sin(a)*30, g.bd(b)*0.55, 3, 2.5); c != nil {
 					c.col = cols[k]
 				}
 			}
@@ -530,11 +539,11 @@ func (g *Game) newTick(b *Ball, dt float64) {
 			}
 		}
 	case B_MINE:
-		if b.st > 0.6 && b.n < 5 {
+		if b.st > 0.6 && b.n < 4 {
 			b.st = 0
 			b.n++
-			if c := g.spawnChild(b, CK_TIMED, b.x, b.y, 0, 0, g.bd(b)*1.2, 1, 1.5); c != nil {
-				c.cr = 1.8 + 0.15*L
+			if c := g.spawnChild(b, CK_TIMED, b.x, b.y, 0, 0, g.bd(b)*0.9, 1, 1.5); c != nil {
+				c.cr = 1.4 + 0.1*L
 				c.scale = 0.5
 			}
 		}
@@ -562,7 +571,7 @@ func (g *Game) newTick(b *Ball, dt float64) {
 				}
 				dx, dy := o.x-b.x, o.y-b.y
 				if d := math.Hypot(dx, dy); d < 9 && d > 0.5 {
-					g.lineDmg(b.x, b.y, dx, dy, d, g.bd(b)*0.4, 0xd06aff)
+					g.lineDmg(b.x, b.y, dx, dy, d, g.bd(b)*0.3, 0xd06aff)
 					links++
 				}
 			}

@@ -57,6 +57,9 @@ var traitPrefix = [NTRAIT][]string{
 	T_SCHWER: {"Blei", "Anker", "Klotz", "Wuchtig"}, T_INSTABIL: {"Chaos", "Wackel", "Beben", "Funkel"},
 	T_WERTLOS: {"Bettel", "Lumpen", "Kupfer", "Blech"}, T_FLUECHTIG: {"Dunst", "Hauch", "Schatten", "Traum"},
 	T_BLUTIG: {"Opfer", "Sühne", "Schmerz", "Pakt"},
+	T_LANZE:  {"Lanzen", "Speer", "Stachel"}, T_KREUZ: {"Kreuz", "Kompass", "Stern"},
+	T_HAMMER: {"Hammer", "Amboss", "Faust"}, T_WUCHT2: {"Wucht", "Ramm", "Koloss"},
+	T_QUER: {"Quer", "Splitter", "Scherben"}, T_MOND: {"Mond", "Trabanten", "Orbit"}, T_FEUERSPUR: {"Glut", "Funken", "Schweif"},
 }
 
 // colour theme of each trait (used for textures)
@@ -68,6 +71,7 @@ var traitCol = [NTRAIT]uint32{
 	T_STUMPF: 0x8a5a3a, T_BRUECHIG: 0xc0d8e0, T_TRAEGE: 0x5a5a30, T_TEUER: 0x8a8a8a, T_VERDERBT: 0x8a3a8a,
 	T_WIRR: 0xd060a0, T_SCHWER: 0x4a4a5a, T_INSTABIL: 0xff60ff, T_WERTLOS: 0xa07050, T_FLUECHTIG: 0xb0b0c8,
 	T_BLUTIG: 0xc01010,
+	T_LANZE:  0xe0d090, T_KREUZ: 0xf0f0a0, T_HAMMER: 0xa0a0b0, T_WUCHT2: 0x8a7a6a, T_QUER: 0x6ab0d8, T_MOND: 0x6ad8ff, T_FEUERSPUR: 0xffb04a,
 }
 
 // positive counterpart of every drawback (the Paria ball turns them around)
@@ -127,12 +131,12 @@ func buildBallCatalog() {
 		ballCatalog = append(ballCatalog, v)
 		return v
 	}
-	for b := 0; b < NB-1; b++ {
+	for b := 0; b < B_PARIA; b++ {
 		add(b, nil, ballDefs[b].name)
 	}
 	pariaBall = add(B_PARIA, nil, ballDefs[B_PARIA].name)
 	var pos, neg []int
-	for t := 0; t < NTRAIT; t++ {
+	for t := 0; t < T_LANZE; t++ { // the old catalog keeps its traits
 		if traits[t].power > 0 {
 			pos = append(pos, t)
 		} else {
@@ -165,7 +169,7 @@ func buildBallCatalog() {
 	rr := 0
 	fill := func(n int, gen func(used map[int]bool) []int) {
 		for made, guard := 0, 0; made < n && guard < 5000; guard++ {
-			base := rr % (NB - 1)
+			base := rr % B_PARIA
 			rr++
 			for tries := 0; tries < 300; tries++ {
 				used := map[int]bool{}
@@ -185,6 +189,7 @@ func buildBallCatalog() {
 	fill(21, func(u map[int]bool) []int { return pick(neg, 1+r.Intn(2), u) })
 	fill(84, func(u map[int]bool) []int { return append(pick(pos, 1+r.Intn(2), u), pick(neg, 1, u)...) })
 	rankBalls()
+	addReworkBalls(add, pick, r)
 }
 
 // baseDup: traits that only repeat what the base type already does
@@ -450,7 +455,7 @@ func buildArtCatalog() {
 	names := map[string]bool{}
 	pickStat := func() int {
 		if r.Float64() < 0.18 {
-			return S_TYPE + r.Intn(NB-1)
+			return S_TYPE + r.Intn(B_PARIA)
 		}
 		return r.Intn(S_TYPE)
 	}
@@ -591,7 +596,12 @@ func purifiedArt(a *Artifact) *Artifact {
 	return &p
 }
 
+// hasParia: the Paria ball no longer turns new drawbacks into boons (v1.21)
 func (g *Game) hasParia() bool {
+	return false
+}
+
+func (g *Game) hasPariaBall() bool {
 	for _, sl := range g.loadout {
 		if sl.v.base == B_PARIA {
 			return true

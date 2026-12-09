@@ -84,6 +84,14 @@ const (
 	T_WERTLOS
 	T_FLUECHTIG
 	T_BLUTIG
+	// v1.21: former ball types as traits
+	T_LANZE
+	T_KREUZ
+	T_HAMMER
+	T_WUCHT2
+	T_QUER
+	T_MOND
+	T_FEUERSPUR
 	NTRAIT
 )
 
@@ -124,18 +132,26 @@ var traits = [NTRAIT]TraitDef{
 	{"Wertlose", "des Bettlers", "50% weniger Punkte aus Treffern", -0.8},
 	{"Flüchtige", "des Nebels", "verschwindet nach 8 Sekunden", -0.7},
 	{"Blutige", "des Opfers", "doppelte Punkte, aber 4% Chance pro Schuss auf Herzverlust", -0.4},
+	{"Lanzen", "der Lanze", "Lanzenstoß: jeder Treffer stößt tief in Flugrichtung ins Gestein", 0.8},
+	{"Kreuz", "des Kreuzes", "Kreuzschlag: jeder Treffer schlägt ein Kreuz in alle vier Richtungen", 0.8},
+	{"Hammer", "des Hammers", "Hammerschlag: jeder Treffer schlägt eine Schneise quer zur Flugbahn", 0.8},
+	{"Wuchtige", "der Wucht", "Wucht: jeder Treffer zertrümmert auch die Nachbarpixel", 0.7},
+	{"Querschläger", "der Querschläger", "Querschläger: 30% Chance, bei Treffern zwei Splitter abzusprengen", 0.7},
+	{"Mond", "des Mondes", "Mond: ein kleiner Mond umkreist die Kugel und schleift Gestein ab", 0.7},
+	{"Glut", "der Glutspur", "Feuerspur: die Kugel brennt eine Spur in das Gestein entlang ihrer Bahn", 0.7},
 }
 
 type BallVar struct {
-	id     int
-	base   int
-	traits []int
-	rarity int
-	name   string
-	neg    int
-	power  float64
-	look   BallLook
-	pur    int // negative traits turned positive by the Paria ball
+	id      int
+	base    int
+	traits  []int
+	rarity  int
+	name    string
+	neg     int
+	retired bool // v1.21: type no longer generated (kept for stable ids)
+	power   float64
+	look    BallLook
+	pur     int // negative traits turned positive by the Paria ball
 }
 
 func (v *BallVar) has(t int) bool {
@@ -155,6 +171,12 @@ var conflicts = [][2]int{{T_SCHARF, T_STUMPF}, {T_ZAEH, T_BRUECHIG}, {T_FLINK, T
 
 func (v *BallVar) desc() string {
 	s := ballDefs[v.base].desc
+	if tl := tagLine(v.base); tl != "" {
+		s += "\nElement: " + tl
+	}
+	if e, ok := evoOf[v.base]; ok {
+		s += "\nEntwickelt sich ab Stufe 5 zur " + evoName[e]
+	}
 	for _, t := range v.traits {
 		s += "\n" + traitSign(t) + traits[t].desc
 	}
@@ -175,7 +197,7 @@ func randomBallOf(rar int) *BallVar {
 	}
 	var c []*BallVar
 	for _, v := range ballCatalog {
-		if v.rarity == rar && v.base != B_PARIA {
+		if v.rarity == rar && v.base != B_PARIA && !v.retired {
 			c = append(c, v)
 		}
 	}
@@ -208,7 +230,7 @@ const (
 	S_STARTMULT
 	S_ORE
 	S_TYPE // + base index
-	NSTAT  = S_TYPE + NB - 1
+	NSTAT  = S_TYPE + B_PARIA
 )
 
 type StatDef struct {
@@ -277,7 +299,8 @@ func ballPower(v *BallVar) float64 {
 	add := map[int]float64{T_GIFTIG: 0.35, T_BRENNEND: 0.35, T_EISIG: 0.3, T_EXPLOSIV: 0.5, T_GELADEN: 0.4, T_SPALTEND: 0.45,
 		T_PRAEZISE: 0.25, T_GROSS: 0.45, T_KOSMISCH: 0.9, T_VAMPIR: 0.15, T_SUCHEND: 0.15, T_LEUCHTEND: 0.1, T_LAEUTERND: 0.15,
 		T_RIESENTOETER: 0.25, T_GIERIG: 0.3, T_BILLIG: 0.15, T_WERTLOS: -0.3, T_TEUER: -0.25, T_BLUTIG: -0.1,
-		T_VERDERBT: -0.35, T_WIRR: -0.2, T_SCHWER: -0.2, T_INSTABIL: -0.25}
+		T_VERDERBT: -0.35, T_WIRR: -0.2, T_SCHWER: -0.2, T_INSTABIL: -0.25,
+		T_LANZE: 0.35, T_KREUZ: 0.35, T_HAMMER: 0.35, T_WUCHT2: 0.3, T_QUER: 0.3, T_MOND: 0.3, T_FEUERSPUR: 0.3}
 	p := baseStrength[v.base]
 	a := 1.0
 	for _, t := range v.traits {

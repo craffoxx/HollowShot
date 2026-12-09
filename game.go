@@ -41,6 +41,7 @@ type Mods struct {
 type Slot struct {
 	v   *BallVar
 	lvl int
+	evo bool // evolved into its stronger form (v1.21)
 }
 
 const maxSlots = 3
@@ -243,6 +244,10 @@ type Game struct {
 	ghostRec          map[int][]int16
 	ghostT            float64
 	luckN             map[uintptr]int
+	evoPending        []int
+	resonance         [NTAG]int
+	water             bool
+	waterT            float64
 	lockUntil         float64 // click protection after a level
 	needRelease       bool
 	delStep           int
@@ -338,7 +343,7 @@ func (g *Game) newRun() {
 	if !g.daily {
 		g.curse = clampi(g.meta.Curse, 0, g.meta.CurseMax)
 	}
-	g.loadout = []Slot{{ballCatalog[B_BASIC], 1}}
+	g.loadout = []Slot{{ballCatalog[B_BASIC], 1, false}}
 	g.markBall(ballCatalog[B_BASIC])
 	for k := 0; k < minI(m["arsenal"], maxSlots-1); k++ {
 		g.addBall(randomBallOf(rollRarity(0)), false)
@@ -385,6 +390,7 @@ func (g *Game) loadLevel() {
 	lvl := g.floor
 	g.dailySeed(2)
 	g.luckN = nil // fair luck restarts with every level
+	g.water = false
 	g.lvlT, g.lvlHurt, g.bossFightT = 0, false, 0
 	if d.obj == OBJ_BOSS || d.obj == OBJ_ARENA {
 		g.w = genArena(g.bi, lvl)
@@ -692,6 +698,9 @@ func (g *Game) damage(i int, amt float64) {
 	}
 	if m == LAVA {
 		g.coolLava(i)
+		return
+	}
+	if m == WATER {
 		return
 	}
 	if m == GOLDEN {
@@ -1135,6 +1144,9 @@ func (g *Game) grantRune(x, y float64) {
 	}
 	k := up[g.rndN(len(up))]
 	g.loadout[k].lvl++
+	if g.loadout[k].lvl == 5 {
+		g.offerEvolution(k)
+	}
 	g.toast(fmt.Sprintf("Rune: %s auf Stufe %d", g.loadout[k].v.name, g.loadout[k].lvl), cGreen)
 }
 
@@ -1339,6 +1351,14 @@ func (g *Game) updatePlay(dt float64) {
 		g.updateEnemies(dt)
 		g.updateTraps(dt)
 		g.heatTick(dt)
+		g.evoTick()
+		if g.water {
+			g.waterT += dt
+			if g.waterT > 0.08 {
+				g.waterT = 0
+				g.flowWater()
+			}
+		}
 		g.ghostTick(dt)
 	}
 	g.banner -= dt
@@ -1368,7 +1388,7 @@ func (g *Game) updatePlay(dt float64) {
 	if g.pressed(ACT_CENTER) {
 		g.camX, g.camY = g.lx, g.ly
 	}
-	lHeld, _ := g.mouseL()
+	lHeld, lPressL := g.mouseL()
 	rHeld, rPress := g.mouseR()
 	if in.wheel != 0 {
 		wx, wy := g.screenToWorld(in.mx, in.my)
@@ -1403,6 +1423,9 @@ func (g *Game) updatePlay(dt float64) {
 		mx, my, mw, mh := g.minimapRect()
 		g.camX = float64(in.mx-mx) / float64(mw) * float64(w.W)
 		g.camY = float64(in.my-my) / float64(mh) * float64(w.H)
+	} else if lPressL && ui == uiNone && !g.aiming && g.detonateZuender() {
+		// a click blows up the remote charge instead of firing
+		g.fireCD = 0.2
 	} else if lHeld && ui == uiNone && g.fireCD <= 0 && !g.aiming {
 		wx, wy := g.screenToWorld(in.mx, in.my)
 		g.fireAt(math.Atan2(wy-g.ly, wx-g.lx), 1)

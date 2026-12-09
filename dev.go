@@ -442,6 +442,9 @@ func (g *Game) devItemList(cx, cy, cw, ch int, balls, inRun bool) {
 	if balls {
 		for _, v := range ballCatalog {
 			v := v
+			if v.retired {
+				continue
+			}
 			list = append(list, it{v.name, v.rarity, v, nil, func() {
 				if !g.addBall(v, true) {
 					g.devSay("Kein Platz: " + v.name)

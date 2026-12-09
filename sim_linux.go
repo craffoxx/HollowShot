@@ -83,7 +83,7 @@ func main() {
 				split = v
 			}
 		}
-		g.spawnBall(Slot{split, 3}, g.lx, g.ly+2, 1.2)
+		g.spawnBall(Slot{split, 3, false}, g.lx, g.ly+2, 1.2)
 		maxN := 0
 		for f := 0; f < 600; f++ {
 			g.update(1.0 / 60)
@@ -560,6 +560,9 @@ func main() {
 		sort.SliceStable(bvs, func(i, j int) bool { return bvs[i].base < bvs[j].base })
 		seen := map[string]string{}
 		for _, v := range bvs {
+			if v.retired {
+				continue
+			}
 			e := jb{N: v.name, R: rarInfo[v.rarity].name, B: ballDefs[v.base].name + " – " + ballDefs[v.base].desc, T: []string{}, F: []string{}}
 			key := fmt.Sprint(v.base)
 			tr := append([]int{}, v.traits...)
@@ -694,6 +697,68 @@ func main() {
 		a, t1 := play(1)
 		b, t2 := play(99)
 		fmt.Println("gleiche Würfe:", a == b, a, "frame", t1, t2)
+		return
+	}
+	if os.Getenv("CATDUMP") != "" {
+		newGame()
+		for _, v := range ballCatalog {
+			fmt.Printf("%d|%s|%d|%v\n", v.id, v.name, v.rarity, v.retired)
+		}
+		return
+	}
+	if os.Getenv("NEWBALLTEST") != "" {
+		resizeFB(640, 380)
+		demoMode = true
+		for b := B_ZUENDER; b < NB; b++ {
+			g := newGame()
+			g.newRun()
+			g.pickDoor(0)
+			var v *BallVar
+			for _, x := range ballCatalog {
+				if x.base == b && len(x.traits) == 0 {
+					v = x
+				}
+			}
+			sl := Slot{v, 3, false}
+			px0 := g.mined
+			for k := 0; k < 6; k++ {
+				g.spawnBall(sl, g.lx, g.ly, -math.Pi/2+float64(k)*0.4)
+			}
+			water := 0
+			for f := 0; f < 400; f++ {
+				if b == B_ZUENDER && f == 40 {
+					g.detonateZuender()
+				}
+				g.update(1.0 / 60)
+				in.endFrame()
+			}
+			for _, m := range g.w.mat {
+				if m == WATER {
+					water++
+				}
+			}
+			fmt.Printf("%-16s Pixel %5d  Wasser %d\n", ballDefs[b].name, g.mined-px0, water)
+			if b == B_WASSER {
+				g.render()
+				shot("/tmp/water.png")
+			}
+		}
+		// evolution + resonance
+		g := newGame()
+		g.newRun()
+		g.pickDoor(0)
+		g.loadout = []Slot{{plainBall(B_DRILL), 4, false}, {plainBall(B_FIRE), 1, false}, {plainBall(B_LAVA), 1, false}}
+		g.loadout[0].lvl++
+		g.offerEvolution(0)
+		g.recalc()
+		g.update(1.0 / 60)
+		fmt.Println("Entwicklung angeboten:", g.st == ST_REWARD, g.cardTitle, "Resonanz Feuer:", g.resonance[TAG_FIRE])
+		if len(g.cards) > 0 {
+			g.pickCard(0)
+		}
+		fmt.Println("entwickelt:", g.loadout[0].evo, "feuert Typ", ballDefs[slotBase(g.loadout[0])].name)
+		g.render()
+		shot("/tmp/reso.png")
 		return
 	}
 	if os.Getenv("QUIPS") != "" {
@@ -854,8 +919,8 @@ func main() {
 		g.pickDoor(0)
 		for _, neg := range []int{0, 5, 10} {
 			g.negCache = neg
-			b := g.spawnBall(Slot{ballCatalog[NB-1], 1}, g.lx, g.ly, 1)
-			b2 := g.spawnBall(Slot{ballCatalog[B_BASIC], 1}, g.lx, g.ly, 1)
+			b := g.spawnBall(Slot{ballCatalog[NB-1], 1, false}, g.lx, g.ly, 1)
+			b2 := g.spawnBall(Slot{ballCatalog[B_BASIC], 1, false}, g.lx, g.ly, 1)
 			fmt.Printf("Nachteile %2d: Paria %.2f Schaden/Treffer  (Kiesel %.2f)\n", neg, g.bd(b), g.bd(b2))
 		}
 		return
@@ -1386,7 +1451,7 @@ func main() {
 						bv = v
 					}
 				}
-				sl := Slot{bv, 3}
+				sl := Slot{bv, 3, false}
 				g.loadout = []Slot{sl}
 				g.sel = 0
 				m0 := g.mined

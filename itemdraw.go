@@ -418,6 +418,48 @@ func drawMotif(m int, cx, cy, r float64, c1, c2, c3 uint32, t float64, px func(x
 		for _, y := range []float64{-0.3, 0.05, 0.4} {
 			line(-0.55, y, 0.55, y, cBlack)
 		}
+	case 47: // fuse
+		line(0, 0.1, 0.35, -0.45, c3)
+		if int(t*6)%2 == 0 {
+			px(0.4, -0.5, cYellow)
+		}
+	case 48: // wings
+		line(-0.6, -0.1, 0, 0.2, c3)
+		line(0.6, -0.1, 0, 0.2, c3)
+		line(-0.4, -0.35, 0, 0.2, c2)
+		line(0.4, -0.35, 0, 0.2, c2)
+	case 49: // cloud + bolt
+		line(-0.5, -0.2, 0.5, -0.2, c2)
+		line(0.1, -0.2, -0.15, 0.15, cYellow)
+		line(-0.15, 0.15, 0.15, 0.15, cYellow)
+		line(0.15, 0.15, -0.1, 0.55, cYellow)
+	case 50: // snow rings
+		ring(0.3, c3, 0.5)
+		ring(0.55, c2, 0.4)
+	case 51: // coil
+		for y := -0.5; y <= 0.5; y += 0.25 {
+			line(-0.35, y, 0.35, y+0.1, c3)
+		}
+	case 52: // ice crystal
+		for k := 0; k < 3; k++ {
+			a := float64(k) * math.Pi / 3
+			line(-math.Cos(a)*0.55, -math.Sin(a)*0.55, math.Cos(a)*0.55, math.Sin(a)*0.55, c3)
+		}
+	case 53: // sparkle
+		line(-0.5, 0, 0.5, 0, c3)
+		line(0, -0.5, 0, 0.5, c3)
+		px(0.3, 0.3, cWhite)
+		px(-0.3, -0.3, cWhite)
+	case 54: // drips
+		for _, x := range []float64{-0.35, 0, 0.35} {
+			line(x, -0.3, x, 0.2+math.Sin(t*4+x*5)*0.15, cYellow)
+		}
+	case 55: // waves
+		for y := -0.3; y <= 0.4; y += 0.35 {
+			for x := -0.6; x <= 0.6; x += 0.1 {
+				px(x, y+math.Sin(x*8+t*5)*0.08, c3)
+			}
+		}
 	case 46: // beacon
 		for k := 0; k < 4; k++ {
 			a := float64(k)*math.Pi/2 + t*2

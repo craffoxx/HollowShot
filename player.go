@@ -24,7 +24,7 @@ func (g *Game) boxFree(x, y float64) bool {
 	y0, y1 := int(math.Floor(y-plHalfH)), int(math.Floor(y+plHalfH-0.001))
 	for yy := y0; yy <= y1; yy++ {
 		for xx := x0; xx <= x1; xx++ {
-			if !w.in(xx, yy) || w.mat[w.idx(xx, yy)] != EMPTY {
+			if !w.in(xx, yy) || (w.mat[w.idx(xx, yy)] != EMPTY && w.mat[w.idx(xx, yy)] != WATER) {
 				return false
 			}
 		}

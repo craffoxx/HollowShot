@@ -764,10 +764,15 @@ func (g *Game) renderHUD() {
 
 	// ---- ball bar ----
 	hx, hy := hotbarX(), hotbarY()
+	g.drawResonances(hx-8, hotbarBoxY()-14)
 	box(hx-8, hotbarBoxY(), hotbarW()+16, 50, 0)
 	if g.sel < len(g.loadout) {
 		sl := g.loadout[g.sel]
-		g.drawClip(hx+maxSlots*(slotS+slotG)+4, hy+2, sl.v.name, hotbarW()-maxSlots*(slotS+slotG)-4, rarInfo[sl.v.rarity].col)
+		nm := sl.v.name
+		if sl.evo {
+			nm = evoName[slotBase(sl)] + " (" + sl.v.name + ")"
+		}
+		g.drawClip(hx+maxSlots*(slotS+slotG)+4, hy+2, nm, hotbarW()-maxSlots*(slotS+slotG)-4, rarInfo[sl.v.rarity].col)
 		drawText(hx+maxSlots*(slotS+slotG)+4, hy+12, fmt.Sprintf("Stufe %d  ·  %s", sl.lvl, rarInfo[sl.v.rarity].name), cGrey3, 1)
 	}
 	cnt := fmt.Sprintf("KUGELN %d/%d", g.rootBalls(), g.maxBalls())

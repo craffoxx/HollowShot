@@ -1518,6 +1518,24 @@ func (g *Game) updateProjs(dt float64) {
 	for _, p := range g.projs {
 		p.life -= dt
 		alive := p.life > 0
+		if g.rel(R_SPIEGELSCHERBE) && p.src == "" {
+			// Zeitspiegel: balls catch boss shots close by and slow the rest
+			for _, b := range g.balls {
+				if b.dead {
+					continue
+				}
+				d := math.Hypot(p.x-b.x, p.y-b.y)
+				if d < 1.6 {
+					alive = false
+					g.burst(p.x, p.y, 5, 0xd8e8ff, 0x8aa0d8, 10, 0, 0.3, 2)
+					break
+				}
+				if d < 5 {
+					p.vx *= 1 - 1.5*dt
+					p.vy *= 1 - 1.5*dt
+				}
+			}
+		}
 		if p.hom > 0 {
 			want := math.Atan2(g.ly-p.y, g.lx-p.x)
 			cur := math.Atan2(p.vy, p.vx)
