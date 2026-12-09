@@ -414,6 +414,68 @@ func main() {
 		deleteRun(g)
 		return
 	}
+	if os.Getenv("BOOMPERF") != "" {
+		resizeFB(640, 360)
+		demoMode = true
+		f, _ := os.Create("/tmp/boom.prof")
+		pprof.StartCPUProfile(f)
+		var tu, tr time.Duration
+		frames := 0
+		worst := time.Duration(0)
+		for run := 0; run < 4; run++ {
+			rand.Seed(int64(77 + run))
+			g := newGame()
+			g.newRun()
+			g.floor = 6 + run*5
+			g.door = Door{obj: OBJ_POINTS, biome: run, reward: R_SHARDS, reward2: -1}
+			g.loadLevel()
+			g.st = ST_PLAY
+			g.dev.rapid = true
+			bv := plainBall(B_BOMB)
+			if run > 0 && run < 3 {
+				bv = plainBall([]int{0, B_MINE, B_BOOM}[run])
+			}
+			if run == 3 {
+				for _, v := range ballCatalog {
+					if v.has(T_EXPLOSIV) && v.base == B_SPLIT {
+						bv = v
+					}
+				}
+			}
+			g.loadout = []Slot{{bv, 5, false}}
+			g.sel = 0
+			for k := 0; k < 900 && g.st == ST_PLAY; k++ {
+				g.hearts = g.maxHearts
+				g.objNeed = 1e12
+				g.banner = 0
+				if k%2 == 0 {
+					g.fireCD = 0
+					g.fireAt(g.rnd()*6.283, 1)
+				}
+				if k%4 == 0 {
+					for e := 0; e < 4; e++ {
+						g.explode(g.lx+(g.rnd()-0.5)*40, g.ly+(g.rnd()-0.5)*30, 3, 6, cOrange)
+					}
+				}
+				t0 := time.Now()
+				g.update(1.0 / 60)
+				t1 := time.Now()
+				g.render()
+				t2 := time.Now()
+				in.endFrame()
+				tu += t1.Sub(t0)
+				tr += t2.Sub(t1)
+				if t2.Sub(t0) > worst {
+					worst = t2.Sub(t0)
+				}
+				frames++
+			}
+			fmt.Println("run", run, "t", g.time, "score", g.score, "st", g.st, "balls", len(g.balls), "parts", len(g.parts), "falls", len(g.falls))
+		}
+		pprof.StopCPUProfile()
+		fmt.Printf("frames %d  update %.2fms  render %.2fms  worst %.1fms\n", frames, float64(tu.Microseconds())/1000/float64(frames), float64(tr.Microseconds())/1000/float64(frames), float64(worst.Microseconds())/1000)
+		return
+	}
 	if os.Getenv("PERF") != "" {
 		resizeFB(640, 360)
 		demoMode = true

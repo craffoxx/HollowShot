@@ -182,6 +182,8 @@ type Game struct {
 	heartT            float64
 	crumble           []crumbleCell
 	hitstop, slowmo   float64
+	hitstopNext       float64
+	boomsFrame        int
 	bossDmgAcc        float64
 	bossDmgT          float64
 	floats            []floatText
@@ -890,9 +892,15 @@ func (g *Game) explode(x, y, r, d float64, c uint32) {
 	g.bossAreaDamage(x, y, r+1, d*2)
 	g.enemyAreaDamage(x, y, r+1, d*2)
 	g.projAreaClear(x, y, r+1)
-	g.ringFx(x, y, r, c, 0)
-	g.burst(x, y, 10, cYellow, cRedL, r*9, 10, 0.45, 3)
-	g.burst(x, y, 5, cGrey3, cGrey1, r*3, -6, 0.9, 4)
+	// with many explosions in one frame only the first few get full effects
+	g.boomsFrame++
+	if g.boomsFrame <= 4 {
+		g.ringFx(x, y, r, c, 0)
+		g.burst(x, y, 10, cYellow, cRedL, r*9, 10, 0.45, 3)
+		g.burst(x, y, 5, cGrey3, cGrey1, r*3, -6, 0.9, 4)
+	} else if g.boomsFrame <= 12 {
+		g.burst(x, y, 3, cYellow, cRedL, r*9, 10, 0.35, 3)
+	}
 	g.shake = math.Min(g.shake+0.8, 4)
 	if r >= 2.5 {
 		g.hitStop(0.03)
@@ -1345,6 +1353,7 @@ func (g *Game) fireAt(a, power float64) {
 
 func (g *Game) updatePlay(dt float64) {
 	w := g.w
+	g.boomsFrame = 0
 	if g.door.mod == MOD_TURBO && g.st == ST_PLAY {
 		dt *= 1.25
 	}

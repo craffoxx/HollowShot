@@ -31,6 +31,11 @@ var comboCalls = []struct {
 
 // hitStop freezes the action for a few frames (keeps the longest request)
 func (g *Game) hitStop(d float64) {
+	// many explosions in a row must not freeze the game again and again
+	if g.ttime < g.hitstopNext {
+		return
+	}
+	g.hitstopNext = g.ttime + 0.5
 	g.hitstop = math.Max(g.hitstop, d)
 }
 

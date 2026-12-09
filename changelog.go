@@ -8,6 +8,11 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.23.2-beta", []string{
+		"Kein Ruckeln mehr bei vielen Explosionen: Der kurze Trefferstopp",
+		"  greift höchstens alle 0,5 s statt bei jeder Explosion.",
+		"Viele Explosionen im selben Moment erzeugen weniger Partikel.",
+	}},
 	{"1.23.1-beta", []string{
 		"Leerenkugeln (Schwarzes Loch, alle Varianten) deutlich schwächer:",
 		"  kleinerer Sog, weniger Schaden an Pixeln und Bossen,",
