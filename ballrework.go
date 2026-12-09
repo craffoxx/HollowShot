@@ -648,3 +648,17 @@ func addReworkBalls(add func(int, []int, string) *BallVar, pick func([]int, int,
 		v.rarity = rarityByRank(rank, len(old))
 	}
 }
+
+// typeRedirect: artifacts that boost a retired ball type now boost its successor
+var typeRedirect = map[int]int{
+	B_SENKBLEI: B_DRILL, B_SAEURE: B_POISON, B_BLASE: B_SPORE, B_PENDEL: B_ANKER,
+	B_LANZE: B_LASER, B_KREUZ: B_PRISM, B_HAMMER: B_BEBEN, B_WUCHT: B_LAWINE,
+	B_SPLITTER: B_SCHROT, B_PLANET: B_TRABANT, B_KOMET: B_METEOR, B_SPIEGEL: B_ECHO, B_ZEIT: B_GLETSCHER,
+}
+
+func liveType(b int) int {
+	if t, ok := typeRedirect[b]; ok {
+		return t
+	}
+	return b
+}

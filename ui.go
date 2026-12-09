@@ -144,6 +144,9 @@ func (g *Game) renderWorld() {
 				if mats[m].special && (blink+int(w.noise[i]&1))%2 == 0 {
 					c = w.tex[m][0]
 				}
+				if m == WATER && (int(g.time*4)+wx+wy*3)%7 == 0 {
+					c = w.tex[m][0] // ripples run across the water
+				}
 				left := colIdx[x] != wx
 				right := colIdx[x+2] != wx
 				if bevel {

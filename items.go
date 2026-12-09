@@ -264,7 +264,7 @@ var statDefs = map[int]StatDef{
 
 func statDef(s int) StatDef {
 	if s >= S_TYPE {
-		n := ballDefs[s-S_TYPE].name
+		n := ballDefs[liveType(s-S_TYPE)].name
 		return StatDef{"%.0f%% mehr Schaden: " + n, "%.0f%% weniger Schaden: " + n, []float64{40, 80}, []float64{30}, 1.0 / 90}
 	}
 	return statDefs[s]
@@ -475,7 +475,11 @@ func (g *Game) applyArtifact(a *Artifact) {
 		case e.stat == S_ORE:
 			m.ore += v / 100
 		case e.stat >= S_TYPE:
-			m.typeDmg[e.stat-S_TYPE] += v / 100
+			t := liveType(e.stat - S_TYPE)
+			m.typeDmg[t] += v / 100
+			if ev, ok := evoOf[t]; ok {
+				m.typeDmg[ev] += v / 100 // the evolved form profits too
+			}
 		}
 	}
 	m := &g.mods

@@ -8,6 +8,11 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.21.2-beta", []string{
+		"Artefakte für entfernte Kugelarten wirken jetzt auf deren",
+		"  Nachfolger (z. B. Lanzenkugel -> Laserkugel).",
+		"Wasser ist kräftiger blau und hat Wellen.",
+	}},
 	{"1.21.1-beta", []string{
 		"Charakter-Editor: \"Zufällig\" lässt dein Land unverändert.",
 	}},

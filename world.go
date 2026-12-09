@@ -510,7 +510,7 @@ var matTex = [NMAT][3]uint32{
 	BUMPER:    tri(0xffb0d8, 0xff4aa0, 0x8a1a5a),
 	ICICLE:    tri(0xffffff, 0xc8f0ff, 0x7ab8d8),
 	LAVA:      tri(0xffe060, 0xff7a20, 0xc0300c),
-	WATER:     tri(0x9ad8ff, 0x4a9ae8, 0x1a4a8a),
+	WATER:     tri(0x5ab0ff, 0x1e64d0, 0x0a2468),
 	BARREL:    tri(0xff8a5a, 0xc83a28, 0x5a1a10),
 	DOORW:     tri(0xc8bea0, 0x968c78, 0x5a5448),
 	SWITCH:    tri(0xfff6b0, 0xffd83a, 0x8a6a10),
@@ -533,4 +533,4 @@ var patterns = [][4]string{
 }
 
 var matPat = [NMAT]int{BEDROCK: 2, DIRT: 1, STONE: 3, HARD: 2, ORE: 5, CRYSTAL: 4, WOOD: 6, MUSH: 1, ICE: 4, MAGMA: 2,
-	OBSID: 4, CORRUPT: 7, UPGRADE: 5, CHEST: 6, CHESTCORE: 5, GOLDEN: 4, CURSE: 7, MOSS: 1, BONE: 3, NEST: 7, BONUS: 4, SHARD: 4, BLOOM: 5, BUMPER: 5, ICICLE: 4, LAVA: 7, WATER: 7, BARREL: 3, DOORW: 3, SWITCH: 5, GAS: 1, SAND: 1, FOSSIL: 3, HEARTC: 5}
+	OBSID: 4, CORRUPT: 7, UPGRADE: 5, CHEST: 6, CHESTCORE: 5, GOLDEN: 4, CURSE: 7, MOSS: 1, BONE: 3, NEST: 7, BONUS: 4, SHARD: 4, BLOOM: 5, BUMPER: 5, ICICLE: 4, LAVA: 7, WATER: 1, BARREL: 3, DOORW: 3, SWITCH: 5, GAS: 1, SAND: 1, FOSSIL: 3, HEARTC: 5}

@@ -729,6 +729,11 @@ func main() {
 				if b == B_ZUENDER && f == 40 {
 					g.detonateZuender()
 				}
+				if b == B_WASSER && f == 120 {
+					g.zoom = 8
+					g.render()
+					shot("/tmp/water.png")
+				}
 				g.update(1.0 / 60)
 				in.endFrame()
 			}
@@ -738,10 +743,6 @@ func main() {
 				}
 			}
 			fmt.Printf("%-16s Pixel %5d  Wasser %d\n", ballDefs[b].name, g.mined-px0, water)
-			if b == B_WASSER {
-				g.render()
-				shot("/tmp/water.png")
-			}
 		}
 		// evolution + resonance
 		g := newGame()
