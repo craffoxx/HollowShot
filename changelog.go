@@ -8,6 +8,15 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.24.0-beta", []string{
+		"Artefakte im Kugel-Look: Sie schweben auf einer runden,",
+		"  schattierten Fassung mit Glanz, Lichtkante und Schatten.",
+		"Die Höhle ist neu gezeichnet: Jedes Material hat eine eigene",
+		"  feine Struktur (Gestein, Erde, Erz, Kristall, Holz, Flüssiges).",
+		"Höhlenwände bekommen Licht von oben, Schatten unten und",
+		"  abgerundete Ecken. Luft direkt am Fels ist etwas dunkler.",
+		"Angeschlagene Pixel zeigen Risse.",
+	}},
 	{"1.23.2-beta", []string{
 		"Kein Ruckeln mehr bei vielen Explosionen: Der kurze Trefferstopp",
 		"  greift höchstens alle 0,5 s statt bei jeder Explosion.",

@@ -92,6 +92,36 @@ func (g *Game) prepBuffers() {
 	g.lm = make([]float32, g.lmW*g.lmH)
 }
 
+// sub-pixel detail textures (8x8 inside one world pixel):
+// l light, d dark, a accent, h/o slightly lighter/darker
+const (
+	DET_ROCK = iota
+	DET_SOFT
+	DET_ORE
+	DET_CRYSTAL
+	DET_WOOD
+	DET_LIQUID
+	DET_PLAIN
+)
+
+var detailPat = [...][8]string{
+	DET_ROCK:    {"........", ".hh.....", ".h......", "......o.", ".....oo.", "..l.....", "........", "o......."},
+	DET_SOFT:    {"........", "...o....", ".......h", ".h......", "....o...", "........", "..o...h.", "........"},
+	DET_ORE:     {"........", ".aa.....", ".al.....", "......o.", ".....aa.", ".....al.", "..o.....", "........"},
+	DET_CRYSTAL: {"ll......", "l.......", "..l.....", "...l....", "........", ".......o", "......oo", ".....ooo"},
+	DET_WOOD:    {"........", "oooo.ooo", "........", "...h....", "ooo.oooo", "........", "......h.", "oo.oooo."},
+	DET_LIQUID:  {"..hh....", ".h..h...", "........", "......ll", ".....l..", "........", "...oo...", "..o..o.."},
+	DET_PLAIN:   {"h.......", "........", "........", "........", "........", "........", "........", ".......o"},
+}
+
+var crackPat = [8]string{"...x....", "...xx...", "....x...", "....xx..", "x....x..", ".x......", "..x.....", "........"}
+
+var matDetail = [NMAT]int{BEDROCK: DET_ROCK, DIRT: DET_SOFT, STONE: DET_ROCK, HARD: DET_ROCK, ORE: DET_ORE, CRYSTAL: DET_CRYSTAL,
+	WOOD: DET_WOOD, MUSH: DET_SOFT, ICE: DET_CRYSTAL, MAGMA: DET_LIQUID, OBSID: DET_CRYSTAL, CORRUPT: DET_LIQUID, UPGRADE: DET_ORE,
+	CHEST: DET_WOOD, CHESTCORE: DET_ORE, GOLDEN: DET_ORE, CURSE: DET_LIQUID, MOSS: DET_SOFT, BONE: DET_ROCK, NEST: DET_LIQUID,
+	BONUS: DET_ORE, SHARD: DET_CRYSTAL, BLOOM: DET_CRYSTAL, BUMPER: DET_PLAIN, ICICLE: DET_CRYSTAL, LAVA: DET_LIQUID,
+	BARREL: DET_WOOD, DOORW: DET_ROCK, SWITCH: DET_ORE, GAS: DET_SOFT, SAND: DET_SOFT, FOSSIL: DET_ROCK, HEARTC: DET_CRYSTAL, WATER: DET_LIQUID}
+
 func (g *Game) renderWorld() {
 	w := g.w
 	z := g.zoom
@@ -110,8 +140,14 @@ func (g *Game) renderWorld() {
 	}
 	// colIdx[x+1] is the cell of screen pixel x
 	outline := z >= 2
-	bevel := z >= 6
-	blink := int(g.time*3) % 2
+	bevel := z >= 4
+	grain := z >= 4
+	edge := maxi(1, int(z)/4)
+	zi := int(z)
+	var sub [64]int
+	for k := range sub {
+		sub[k] = minI(7, k*8/maxi(1, zi))
+	}
 	isOpen := func(x, y int) bool {
 		if x < 0 || y < 0 || x >= w.W || y >= w.H {
 			return false
@@ -119,9 +155,22 @@ func (g *Game) renderWorld() {
 		i := y*w.W + x
 		return w.mat[i] == EMPTY && w.rev[i] != 0
 	}
+	isSolid := func(x, y int) bool {
+		if x < 0 || y < 0 || x >= w.W || y >= w.H {
+			return true
+		}
+		return w.mat[y*w.W+x] != EMPTY
+	}
+	tglint := int(g.time * 10)
+	uy := 0
 	for y := 0; y < fbH; y++ {
 		wy := rowIdx[y+1]
 		row := fb[y*fbW : (y+1)*fbW]
+		if rowIdx[y] != wy {
+			uy = 0
+		} else {
+			uy++
+		}
 		if wy < 0 || wy >= w.H {
 			for x := range row {
 				row[x] = 0x080808
@@ -131,37 +180,123 @@ func (g *Game) renderWorld() {
 		top := rowIdx[y] != wy
 		bot := rowIdx[y+2] != wy
 		base := wy * w.W
+		ux, lastWx := 0, -99
+		var c0, cHi, cLo, cTop, cBot, cSide, cBg, cEdgeHi, cEdgeLo, cL, cD, cA uint32
+		var det *[8]string
+		var flipX, flipY, cracked, corners bool
+		var shift int
+		var oU, oD, oL, oR, solid, nearRock bool
+		var m uint8
+		var i int
 		for x := 0; x < fbW; x++ {
 			wx := colIdx[x+1]
 			if wx < 0 || wx >= w.W {
 				row[x] = 0x080808
+				lastWx = -99
 				continue
 			}
-			i := base + wx
-			c := w.col[i]
-			m := w.mat[i]
-			if m != EMPTY && w.rev[i] != 0 {
-				if mats[m].special && (blink+int(w.noise[i]&1))%2 == 0 {
-					c = w.tex[m][0]
+			if wx != lastWx {
+				// new cell: work out its colours and open sides once
+				lastWx, ux = wx, 0
+				i = base + wx
+				m = w.mat[i]
+				c0 = w.col[i]
+				solid = m != EMPTY && w.rev[i] != 0
+				if solid {
+					if mats[m].special && (tglint+int(w.noise[i]))%9 == 0 {
+						c0 = mix(c0, w.tex[m][0], 0.6)
+					}
+					if m == WATER && (int(g.time*4)+wx+wy*3)%7 == 0 {
+						c0 = w.tex[m][0] // ripples run across the water
+					}
+					oU, oD, oL, oR = isOpen(wx, wy-1), isOpen(wx, wy+1), isOpen(wx-1, wy), isOpen(wx+1, wy)
+					corners = (oU || oD) && (oL || oR)
+					cHi, cLo = shade(c0, 9), shade(c0, -9)
+					cTop, cBot, cSide = mix(c0, cWhite, 0.3), scaleC(c0, 0.6), scaleC(c0, 0.78)
+					cEdgeHi, cEdgeLo = shade(c0, 12), scaleC(c0, 0.86)
+					det = &detailPat[matDetail[m]]
+					nz := w.noise[i]
+					flipX, flipY = nz&4 != 0, nz&8 != 0
+					shift = 0
+					if matDetail[m] == DET_LIQUID {
+						shift = int(g.time*3) + wx
+					}
+					cL, cD, cA = mix(c0, w.tex[m][0], 0.55), scaleC(c0, 0.72), w.tex[m][0]
+					cracked = false
+					if mh := mats[m].hp * w.hpMult; mh > 0 && m != GOLDEN && float64(w.hp[i]) < mh*0.6 {
+						cracked = true
+					}
+					cBg = w.bg
+				} else if w.rev[i] != 0 && m == EMPTY && grain {
+					// air next to rock is a little darker: the cave gets depth
+					nearRock = isSolid(wx, wy-1) || isSolid(wx-1, wy) || isSolid(wx+1, wy) || isSolid(wx, wy+1)
+					cLo = scaleC(c0, 0.88)
+				} else {
+					nearRock = false
 				}
-				if m == WATER && (int(g.time*4)+wx+wy*3)%7 == 0 {
-					c = w.tex[m][0] // ripples run across the water
+			} else {
+				ux++
+			}
+			c := c0
+			if solid {
+				if grain {
+					// a small hand-made texture inside every pixel, mirrored per cell
+					px, py := sub[ux&63], sub[uy&63]
+					if flipX {
+						px = 7 - px
+					}
+					if flipY && shift == 0 {
+						py = 7 - py
+					}
+					switch det[py][(px+shift)&7] {
+					case 'l':
+						c = cL
+					case 'd':
+						c = cD
+					case 'a':
+						c = cA
+					case 'h':
+						c = cHi
+					case 'o':
+						c = cLo
+					}
+					if cracked && crackPat[py][px] == 'x' {
+						c = scaleC(c0, 0.45)
+					}
 				}
 				left := colIdx[x] != wx
 				right := colIdx[x+2] != wx
 				if bevel {
-					if top || left {
-						c = shade(c, 20)
-					} else if bot || right {
-						c = scaleC(c, 0.72)
+					// every pixel keeps a faint bevel so you can still count the blocks,
+					// surfaces facing the cave get the real light
+					if ux == 0 || uy == 0 {
+						c = cEdgeHi
+					} else if ux == zi-1 || uy == zi-1 {
+						c = cEdgeLo
+					}
+					switch {
+					case oU && uy < edge:
+						c = cTop
+					case oD && uy >= zi-edge:
+						c = cBot
+					case oL && ux < edge/2+1:
+						c = mix(c, cTop, 0.5)
+					case oR && ux >= zi-edge/2-1:
+						c = cSide
+					}
+					// round off outer corners
+					if corners && ((oU && oL && ux+uy < edge) || (oU && oR && zi-1-ux+uy < edge) ||
+						(oD && oL && ux+zi-1-uy < edge) || (oD && oR && 2*zi-2-ux-uy < edge)) {
+						c = cBg
 					}
 				}
-				if outline {
-					if (left && isOpen(wx-1, wy)) || (right && isOpen(wx+1, wy)) ||
-						(top && isOpen(wx, wy-1)) || (bot && isOpen(wx, wy+1)) {
+				if outline && c != cBg {
+					if (left && oL) || (right && oR) || (top && oU) || (bot && oD) {
 						c = cBlack
 					}
 				}
+			} else if nearRock {
+				c = cLo
 			}
 			row[x] = c
 		}

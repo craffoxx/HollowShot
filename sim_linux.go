@@ -824,6 +824,36 @@ func main() {
 		shot("/tmp/reso.png")
 		return
 	}
+	if os.Getenv("ARTSHEET") != "" {
+		resizeFB(640, 380)
+		newGame()
+		for frame := 0; frame < 2; frame++ {
+			artT = float64(frame)*0.9 + 1
+			fillRect(0, 0, fbW, fbH, 0x10181a)
+			seen := map[int]bool{}
+			i := 0
+			for _, a := range artCatalog {
+				key := a.icon*10 + a.rarity
+				if i >= 30 || seen[a.icon] && i < 24 || seen[key] {
+					continue
+				}
+				seen[a.icon], seen[key] = true, true
+				x, y := 8+(i%6)*104, 10+(i/6)*52
+				drawArtIcon(x+16, y+18, 2, a)
+				drawArtIcon(x+44, y+18, 1, a)
+				drawText(x+56, y+8, clip(a.name, 46), rarInfo[a.rarity].col, 1)
+				i++
+			}
+			for k := 0; k < 6; k++ {
+				v := ballCatalog[60+k*31]
+				drawBallTex(float64(24+k*104), 300, 11, v, artT)
+				drawBallTex(float64(52+k*104), 300, 5, v, artT)
+			}
+			drawArtIcon(320, 350, 3, artCatalog[5])
+			shot(fmt.Sprintf("/tmp/art%d.png", frame))
+		}
+		return
+	}
 	if os.Getenv("LOOKSHEET") != "" {
 		resizeFB(640, 380)
 		newGame()

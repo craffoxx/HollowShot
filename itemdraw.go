@@ -216,13 +216,43 @@ func drawArtIcon(cx, cy, s int, a *Artifact) {
 	ic := artIcons[a.icon%NICON]
 	c1 := a.c1
 	pal := map[byte]uint32{'K': cBlack, '1': c1, '2': shade(c1, -50), '3': mix(c1, cWhite, 0.45), 'G': a.c2, 'W': cWhite, 'M': 0x8a5a2e}
-	x0, y0 := cx-5*s, cy-5*s
 	t := artT + float64(a.id%17)*0.37 // every artifact moves a little out of step
-	// rare artifacts glow like rare balls
-	if a.rarity >= RAR_EPIC && s >= 2 {
-		blendCircle(float64(cx), float64(cy), float64(6*s)+math.Sin(t*3)*0.8, rarInfo[a.rarity].col, 0.22)
+	rc := rarInfo[a.rarity].col
+	R := float64(5*s) + 2
+
+	// socket like a ball: glow, outline, shaded body, rim light, moving highlight
+	fcx, fcy := float64(cx), float64(cy)
+	if a.rarity >= RAR_EPIC {
+		blendCircle(fcx, fcy, R+2+math.Sin(t*3)*0.8, rc, 0.25)
 	}
-	// a shine sweeps diagonally over the body every few seconds
+	body := mix(scaleC(c1, 0.32), 0x10101a, 0.3)
+	fillCircle(fcx, fcy, R+1, cBlack)
+	fillCircle(fcx, fcy, R, mix(body, rc, 0.35))
+	fillCircle(fcx, fcy, R-math.Max(1, R*0.12), scaleC(body, 0.7))
+	fillCircle(fcx-R*0.12, fcy-R*0.12, R*0.72, body)
+	if R >= 6 {
+		for an := 3.6; an < 4.9; an += 0.1 {
+			fillRect(int(fcx+math.Cos(an)*(R-1)), int(fcy+math.Sin(an)*(R-1)), 1, 1, mix(rc, cWhite, 0.4))
+		}
+	}
+
+	// the item floats gently above the socket
+	bob := 0
+	if s >= 2 {
+		bob = int(math.Round(math.Sin(t*2.2) * 0.8))
+	}
+	x0, y0 := cx-5*s, cy-5*s+bob
+	solid := func(x, y int) bool {
+		return y >= 0 && y < len(ic) && x >= 0 && x < len(ic[y]) && x < 10 && ic[y][x] != '.' && ic[y][x] != 'K'
+	}
+	// soft shadow under the item
+	for y, row := range ic {
+		for x := 0; x < len(row) && x < 10; x++ {
+			if row[x] != '.' {
+				blendRect(x0+x*s+maxi(1, s/2), y0+y*s+maxi(1, s/2)-bob, s, s, cBlack, 0.35)
+			}
+		}
+	}
 	sweep := math.Mod(t*0.7, 2.2)*16 - 4
 	for y, row := range ic {
 		for x := 0; x < len(row) && x < 10; x++ {
@@ -232,8 +262,13 @@ func drawArtIcon(cx, cy, s int, a *Artifact) {
 			}
 			c := pal[ch]
 			if ch != 'K' {
-				// soft lighting from the top left like the balls
-				c = mix(c, cBlack, math.Max(0, float64(x+y)-11)*0.04)
+				// bevel: lit from the top left, shaded to the bottom right
+				if !solid(x-1, y) || !solid(x, y-1) {
+					c = mix(c, cWhite, 0.28)
+				} else if !solid(x+1, y) || !solid(x, y+1) {
+					c = mix(c, cBlack, 0.25)
+				}
+				c = mix(c, cBlack, math.Max(0, float64(x+y)-11)*0.035)
 				if d := math.Abs(float64(x+y) - sweep); d < 1.2 && s >= 2 {
 					c = mix(c, cWhite, 0.55*(1.2-d))
 				}
