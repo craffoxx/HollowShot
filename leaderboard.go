@@ -60,6 +60,7 @@ var lb struct {
 	mu        sync.Mutex
 	tab       int
 	lists     [4][]lbEntry
+	submitAt  time.Time
 	loading   bool
 	err       string
 	fetched   time.Time
@@ -146,6 +147,53 @@ func lbGet(board int) ([]lbEntry, error) {
 	return out, nil
 }
 
+var boardNames = []string{"BIS STUFE 20", "ENDLOS", "HEUTE", "WOCHE"}
+
+// rankLine: the place of this run in its online board, for the end screen
+func (g *Game) rankLine() (string, uint32) {
+	if g.cheated {
+		return "Run mit Cheats - nicht in der Bestenliste", cGrey2
+	}
+	if !g.lbSent || g.meta.Name == "" {
+		return "", 0
+	}
+	board := g.lbBoard()
+	lb.mu.Lock()
+	defer lb.mu.Unlock()
+	if !lb.submitOK {
+		return "", 0
+	}
+	if lb.tab != board || !lb.fetched.After(lb.submitAt) {
+		return "Platz wird ermittelt...", cGrey3
+	}
+	me := cleanName(g.meta.Name)
+	run := int(math.Min(g.totalScore, 2147483647))
+	rank, best := 1, 0
+	for i, e := range lb.lists[board] {
+		if e.score > run {
+			rank++
+		}
+		if e.name == me && best == 0 {
+			best = i + 1
+		}
+	}
+	name := boardNames[board]
+	if rank > 25 {
+		s := "Nicht in den Top 25 (" + name + ")"
+		if best > 0 {
+			s += fmt.Sprintf(" · Dein Bestwert: Platz %d", best)
+		}
+		return s, cGrey3
+	}
+	s := fmt.Sprintf("PLATZ %d in %s", rank, name)
+	col := uint32(cYellow)
+	if best > 0 && best < rank {
+		s += fmt.Sprintf(" · Dein Bestwert: Platz %d", best)
+		col = cWhite
+	}
+	return s, col
+}
+
 // lbSubmit sends the result of a run in the background
 func lbSubmit(name string, score float64, stage int, board int, cc string, look *Profile) {
 	name = cleanName(name)
@@ -164,6 +212,7 @@ func lbSubmit(name string, score float64, stage int, board int, cc string, look 
 	note += "-" + cc + "-" + encodeProfile(look)
 	lb.mu.Lock()
 	lb.submitMsg, lb.submitOK = "Wird eingetragen...", false
+	lb.submitAt = time.Now()
 	lb.mu.Unlock()
 	go func() {
 		u := fmt.Sprintf("%s%s/add/%s/%d/%d/%s", dlBase, dlPrivate[board], url.PathEscape(name), sc, stage, note)

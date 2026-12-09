@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -534,6 +535,96 @@ func main() {
 		lb.tab = 3
 		g.render()
 		shot("/tmp/week1.png")
+		return
+	}
+	if os.Getenv("ITEMJSON") != "" {
+		newGame()
+		type jb struct {
+			N string   `json:"n"`
+			R string   `json:"r"`
+			B string   `json:"b"`
+			T []string `json:"t"`
+			F []string `json:"f"`
+		}
+		type ja struct {
+			N string   `json:"n"`
+			R string   `json:"r"`
+			E []string `json:"e"`
+			F []string `json:"f"`
+		}
+		var out struct {
+			Balls []jb `json:"balls"`
+			Arts  []ja `json:"arts"`
+		}
+		bvs := append([]*BallVar{}, ballCatalog...)
+		sort.SliceStable(bvs, func(i, j int) bool { return bvs[i].base < bvs[j].base })
+		seen := map[string]string{}
+		for _, v := range bvs {
+			e := jb{N: v.name, R: rarInfo[v.rarity].name, B: ballDefs[v.base].name + " – " + ballDefs[v.base].desc, T: []string{}, F: []string{}}
+			key := fmt.Sprint(v.base)
+			tr := append([]int{}, v.traits...)
+			sort.Ints(tr)
+			for _, t := range tr {
+				e.T = append(e.T, traitSign(t)+traits[t].desc)
+				key += fmt.Sprintf(",%d", t)
+				for _, d := range baseDup[v.base] {
+					if d == t {
+						e.F = append(e.F, "Effekt doppelt mit Grundeffekt: "+traits[t].desc)
+					}
+				}
+			}
+			if o, ok := seen[key]; ok {
+				e.F = append(e.F, "gleiche Effekte wie "+o)
+			}
+			seen[key] = v.name
+			out.Balls = append(out.Balls, e)
+		}
+		aseen := map[string]string{}
+		for _, a := range artCatalog {
+			lines := strings.Split(a.desc(), "\n")
+			e := ja{N: a.name, R: rarInfo[a.rarity].name, E: lines, F: []string{}}
+			key := strings.Join(lines, "|")
+			if o, ok := aseen[key]; ok {
+				e.F = append(e.F, "gleiche Effekte wie "+o)
+			}
+			aseen[key] = a.name
+			out.Arts = append(out.Arts, e)
+		}
+		b, _ := json.Marshal(out)
+		os.WriteFile(os.Getenv("ITEMJSON"), b, 0644)
+		fb, fa := 0, 0
+		for _, x := range out.Balls {
+			if len(x.F) > 0 {
+				fb++
+			}
+		}
+		for _, x := range out.Arts {
+			if len(x.F) > 0 {
+				fa++
+			}
+		}
+		fmt.Println("kugeln", len(out.Balls), "flag", fb, "artefakte", len(out.Arts), "flag", fa)
+		return
+	}
+	if os.Getenv("RANKTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.Name = "Craffox"
+		g.newRun()
+		g.floor, g.totalScore, g.lbSent = 12, 50000, true
+		g.lastHurt = "Herabstürzendes Geröll von der Decke"
+		g.meta.Name = ""
+		g.endRun()
+		g.meta.Name, g.lbSent = "Craffox", true
+		lb.submitOK, lb.submitMsg = true, "In der Online-Bestenliste eingetragen!"
+		lb.submitAt = time.Now().Add(-time.Second)
+		lb.tab, lb.fetched = 0, time.Now()
+		lb.lists[0] = []lbEntry{{name: "Anna", score: 90000}, {name: "Craffox", score: 70000}, {name: "Ben", score: 40000}}
+		g.st = ST_OVER
+		g.render()
+		shot("/tmp/rank.png")
+		r, _ := g.rankLine()
+		fmt.Println(r, "|", g.deathLine)
 		return
 	}
 	if os.Getenv("QUIPS") != "" {

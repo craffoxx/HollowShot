@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/rand"
 	"strings"
+	"time"
 )
 
 const (
@@ -1667,6 +1668,17 @@ func (g *Game) renderEnd() {
 			c = cGreen
 		}
 		drawTextC(fbW/2, 290, msg, c, 1)
+	}
+	if r, c := g.rankLine(); r != "" {
+		drawTextC(fbW/2, 302, r, c, 1)
+		if r == "Platz wird ermittelt..." {
+			lb.mu.Lock()
+			late := time.Since(lb.submitAt) > 2*time.Second
+			lb.mu.Unlock()
+			if late {
+				lbFetch() // does nothing while a fetch is still running
+			}
+		}
 	}
 	s := fmt.Sprintf("+%d Seelen", g.lastSouls)
 	drawSprite(fbW/2-textW(s, 2)/2-14, 256, sprSkull, 2, 0)

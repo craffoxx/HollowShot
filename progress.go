@@ -765,7 +765,7 @@ func (g *Game) renderSummary(y int) {
 		cause = "Die Fäulnis"
 	}
 	drawText(lx+8, y+80, "Gefallen durch:", cGrey3, 1)
-	drawText(lx+8, y+90, clip(cause, w-16), cRedL, 1)
+	g.drawClip(lx+8, y+90, cause, w-16, cRedL)
 
 	// right: damage per ball
 	rx := fbW/2 + 6

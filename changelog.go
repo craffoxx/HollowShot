@@ -8,6 +8,10 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.20.1-beta", []string{
+		"Endbildschirm zeigt deinen Platz in der Online-Bestenliste",
+		"  (und deinen Bestwert-Platz, falls der höher liegt).",
+	}},
 	{"1.20.0-beta", []string{
 		"Boss-Treffer kosten wieder nur 1 Herz.",
 		"Neue Todesnachrichten: genaue Ursache plus Wortspiel, z. B.",
