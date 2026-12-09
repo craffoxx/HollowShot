@@ -646,7 +646,9 @@ func (g *Game) renderProfile() {
 	fillEllipse(float64(cx), float64(by+16+(bh-60)/2+84), 44, 6, 0x0a1214)
 	drawAvatar(cx, fy, 10, p, frame, flip, fly, t)
 	if smallBtn(bx+12+pw/2-40, by+bh-38, 80, "ZUFÄLLIG", cTeal, true) {
+		keep := p.Country // the country stays, only the look is rolled
 		*p = randomProfile()
+		p.Country = keep
 		g.saveMeta()
 	}
 	// fields

@@ -8,6 +8,9 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.21.1-beta", []string{
+		"Charakter-Editor: \"Zufällig\" lässt dein Land unverändert.",
+	}},
 	{"1.21.0-beta", []string{
 		"Kugel-Umbau: 9 neue Kugeln - Fernzünder (2. Klick zündet),",
 		"  Phönix, Gewitter, Lawine, Tesla, Gletscher, Reiniger, Lava",
