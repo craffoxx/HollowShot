@@ -8,6 +8,13 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.24.1-beta", []string{
+		"Türkarten besser lesbar: hellere Schrift, Abzeichen mit dunklem",
+		"  Hintergrund statt dunkler Schrift auf Farbe.",
+		"Lebendige Höhlen werden auf der Karte jetzt auch erklärt.",
+		"Eine Tür hat nur noch entweder eine Ebenen-Regel oder eine",
+		"  lebendige Höhle, nicht beides.",
+	}},
 	{"1.24.0-beta", []string{
 		"Artefakte im Kugel-Look: Sie schweben auf einer runden,",
 		"  schattierten Fassung mit Glanz, Lichtkante und Schatten.",

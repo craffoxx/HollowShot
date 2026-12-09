@@ -1293,6 +1293,11 @@ func main() {
 		g.doors[1] = Door{obj: OBJ_COMBO, biome: 5, reward: R_SPEED, reward2: R_DMG, elite: true}
 		g.doors[0] = Door{obj: OBJ_CHESTS, biome: 4, reward: R_RELIC, reward2: R_LIFE, mod: MOD_HASTE}
 		g.doors[2] = Door{obj: OBJ_VAULT, biome: 3, reward: R_SHARDS, reward2: -1}
+		if os.Getenv("DOORDYN") != "" {
+			g.doors[0] = Door{obj: OBJ_SURVIVE, biome: 2, reward: R_SPEED, reward2: R_DMG, elite: true, dyn: DYN_GRAV}
+			g.doors[1] = Door{obj: OBJ_SHOTS, biome: 5, reward: R_LIFE, reward2: R_DMG, mod: MOD_REGROW}
+			g.doors[2] = Door{obj: OBJ_HEART, biome: 5, reward: R_DMG, reward2: -1, dyn: DYN_CAVEIN}
+		}
 		g.lockUntil = 0
 		g.render()
 		shot("/tmp/doors.png")

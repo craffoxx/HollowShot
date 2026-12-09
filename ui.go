@@ -1188,12 +1188,12 @@ func (g *Game) renderDoors() {
 			drawSprite(ix+iw/2-7, iy+ih/2-6, sprArrow, 2, 0)
 		}
 		ty := y + 78
-		drawTextC(x+cw/2, ty, oi.name, oi.col, 1)
+		drawTextC(x+cw/2, ty, oi.name, readable(oi.col), 1)
 		if d.obj == OBJ_BOSS {
-			drawTextC(x+cw/2, ty+11, bm.name, cGrey3, 1)
+			drawTextC(x+cw/2, ty+11, bm.name, 0xc8c8c8, 1)
 		} else {
 			dw, dh := levelDims(g.floor + 1)
-			drawTextC(x+cw/2, ty+11, fmt.Sprintf("%s · %dx%d", bm.name, dw, dh), cGrey3, 1)
+			drawTextC(x+cw/2, ty+11, fmt.Sprintf("%s · %dx%d", bm.name, dw, dh), 0xc8c8c8, 1)
 		}
 		// texts flow downwards, so long goals never overlap the reward
 		yy := ty + 24
@@ -1204,27 +1204,41 @@ func (g *Game) renderDoors() {
 		yy += 3
 		fillRect(x+6, yy, cw-12, 1, cGrey1)
 		yy += 6
-		drawTextC(x+cw/2, yy, "Belohnung", cGrey2, 1)
+		drawTextC(x+cw/2, yy, "Belohnung", 0xa8a8a8, 1)
 		yy += 11
 		ri := rewardInfo[d.reward]
 		if d.obj == OBJ_MERCH {
 			ri.name, ri.desc, ri.col = "Händlerbesuch", "Kaufen, verkaufen, neu würfeln", cPink
 		}
-		drawTextC(x+cw/2, yy, ri.name, ri.col, 1)
+		drawTextC(x+cw/2, yy, ri.name, readable(ri.col), 1)
 		yy += 11
 		for _, l := range wrap(ri.desc, cw-12, 1) {
-			drawTextC(x+cw/2, yy, l, cGrey3, 1)
+			drawTextC(x+cw/2, yy, l, 0xd0d0d0, 1)
 			yy += 9
 		}
 		if d.reward2 >= 0 {
 			yy += 2
 			r2 := rewardInfo[d.reward2]
-			drawTextC(x+cw/2, yy, "+ "+r2.name, r2.col, 1)
+			drawTextC(x+cw/2, yy, "+ "+r2.name, readable(r2.col), 1)
 			yy += 11
 		}
-		if d.mod > 0 {
-			for _, l := range wrap(modInfo[d.mod].desc, cw-12, 1) {
-				drawTextC(x+cw/2, yy, l, modInfo[d.mod].col, 1)
+		// level rule and living cave: name and what they do, readable in the card
+		for _, e := range []struct {
+			on         bool
+			name, desc string
+			col        uint32
+		}{
+			{d.mod > 0, modInfo[d.mod].name, modInfo[d.mod].desc, modInfo[d.mod].col},
+			{d.dyn > 0, dynInfo[d.dyn].name, dynInfo[d.dyn].desc, dynInfo[d.dyn].col},
+		} {
+			if !e.on {
+				continue
+			}
+			yy += 4
+			drawTextC(x+cw/2, yy, e.name, readable(e.col), 1)
+			yy += 10
+			for _, l := range wrap(e.desc, cw-12, 1) {
+				drawTextC(x+cw/2, yy, l, 0xd0d0d0, 1)
 				yy += 9
 			}
 		}
@@ -1234,15 +1248,21 @@ func (g *Game) renderDoors() {
 			drawTextC(x+cw-21, y+8, "ELITE", cWhite, 1)
 		}
 		drawDoorMod(x, y, cw, d.mod)
-		drawDoorDyn(x, y, cw, d.dyn)
-		drawTextC(x+cw/2, y+ch-12, fmt.Sprintf("[%d]", k+1), cGrey2, 1)
+		row := 0
+		if d.mod > 0 || d.elite {
+			row = 1
+		}
+		drawDoorDyn(x, y, cw, d.dyn, row)
+		if yy < y+ch-16 {
+			drawTextC(x+cw/2, y+ch-12, fmt.Sprintf("[%d]", k+1), 0x9c9c9c, 1)
+		}
 		if hov && in.lPress {
 			g.pickDoor(k)
 			return
 		}
 	}
 	if len(g.doors) > 1 {
-		drawTextC(fbW/2, fbH-16, "Elite-Ebenen und Modifikatoren sind härter, geben aber zwei Belohnungen", cGrey3, 1)
+		drawTextC(fbW/2, fbH-16, "Elite-Ebenen und Modifikatoren sind härter, geben aber zwei Belohnungen", 0xc0c0c0, 1)
 	}
 }
 

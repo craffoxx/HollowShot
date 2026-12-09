@@ -15,7 +15,7 @@ import (
 // newest release; if its tag is newer than gameVersion the title screen
 // offers the update, downloads the new exe next to the old one and swaps it.
 const (
-	gameVersion = "1.24.0-beta"
+	gameVersion = "1.24.1-beta"
 	updRepo     = "craffoxx/HollowShot" // "owner/repo" - empty = updates disabled
 )
 

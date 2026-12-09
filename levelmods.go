@@ -61,7 +61,7 @@ func (g *Game) decorateDoors(pickR func() int) {
 			d.mod = 1 + g.rndN(NMOD-1)
 			d.reward2 = pickR()
 		}
-		if g.rnd() < 0.35 {
+		if d.mod == 0 && g.rnd() < 0.35 { // one twist per door keeps the card readable
 			d.dyn = 1 + g.rndN(NDYN-1)
 		}
 	}
@@ -296,26 +296,35 @@ func (g *Game) dropNearPlayer() {
 	}
 }
 
+// doorBadge: small readable label on a door card (dark box, coloured frame)
+func doorBadge(x, y, cw, row int, name string, col uint32) {
+	tw := minI(textW(name, 1)+8, cw-8)
+	bx, by := x+cw-tw-4, y+6+row*15
+	fillRect(bx-1, by-1, tw+2, 13, cBlack)
+	fillRect(bx, by, tw, 11, 0x14141c)
+	rectLine(bx-1, by-1, tw+2, 13, readable(col))
+	drawTextC(bx+tw/2, by+2, clip(name, tw-6), readable(col), 1)
+}
+
 // drawDoorDyn: living-cave badge under the modifier badge
-func drawDoorDyn(x, y, cw int, dyn int) {
-	if dyn <= 0 {
-		return
+func drawDoorDyn(x, y, cw int, dyn int, row int) {
+	if dyn > 0 {
+		doorBadge(x, y, cw, row, dynInfo[dyn].name, dynInfo[dyn].col)
 	}
-	di := dynInfo[dyn]
-	tw := textW(di.name, 1) + 8
-	fillRect(x+cw-tw-4, y+21, tw, 11, di.col)
-	rectLine(x+cw-tw-5, y+20, tw+2, 13, cBlack)
-	drawTextC(x+cw-4-tw/2, y+23, di.name, cBlack, 1)
 }
 
 // drawDoorMod: modifier badge on a door card
 func drawDoorMod(x, y, cw int, mod int) {
-	if mod <= 0 {
-		return
+	if mod > 0 {
+		doorBadge(x, y, cw, 0, modInfo[mod].name, modInfo[mod].col)
 	}
-	mi := modInfo[mod]
-	tw := textW(mi.name, 1) + 8
-	fillRect(x+cw-tw-4, y+6, tw, 11, mi.col)
-	rectLine(x+cw-tw-5, y+5, tw+2, 13, cBlack)
-	drawTextC(x+cw-4-tw/2, y+8, mi.name, cBlack, 1)
+}
+
+// readable: brightens dark colours so text stays legible on black
+func readable(c uint32) uint32 {
+	l := 0.3*float64(cr(c)) + 0.59*float64(cg(c)) + 0.11*float64(cb(c))
+	if l < 150 {
+		return mix(c, cWhite, math.Min(0.6, (150-l)/200+0.15))
+	}
+	return c
 }
