@@ -2,7 +2,6 @@ package main
 
 import (
 	"math"
-	"math/rand"
 )
 
 // Door modifiers (risk for an extra reward), special levels and random
@@ -50,18 +49,18 @@ func (g *Game) decorateDoors(pickR func() int) {
 	}
 	for k := range g.doors {
 		d := &g.doors[k]
-		if !d.elite && rand.Float64() < 0.4 {
-			d.mod = 1 + rand.Intn(NMOD-1)
+		if !d.elite && g.rnd() < 0.4 {
+			d.mod = 1 + g.rndN(NMOD-1)
 			d.reward2 = pickR()
 		}
 	}
-	if rand.Float64() < 0.1 {
+	if g.rnd() < 0.1 {
 		g.doors[2] = Door{obj: OBJ_VAULT, biome: g.doors[2].biome, reward: R_SHARDS, reward2: -1}
 	}
-	if next >= 4 && rand.Float64() < 0.08 {
+	if next >= 4 && g.rnd() < 0.08 {
 		g.doors[1] = Door{obj: OBJ_ARENA, biome: g.doors[1].biome, reward: R_RELIC, reward2: -1}
 	}
-	if !g.noMerch && rand.Float64() < 0.08 {
+	if !g.noMerch && g.rnd() < 0.08 {
 		g.doors[0] = Door{obj: OBJ_MERCH, biome: g.doors[0].biome, reward: R_SHARDS, reward2: -1}
 	}
 	g.noMerch = false
@@ -78,7 +77,7 @@ func (g *Game) levelModStart() {
 		w := g.w
 		for i, m := range w.mat {
 			if m == STONE || m == DIRT || m == HARD || m == ICE || m == MAGMA || m == BONE {
-				switch r := rand.Float64(); {
+				switch r := g.rnd(); {
 				case r < 0.07:
 					w.mat[i] = ORE
 				case r < 0.1:
@@ -101,12 +100,12 @@ func (g *Game) levelModStart() {
 			g.objTime *= 0.7
 		}
 	}
-	if d.obj != OBJ_BOSS && d.obj != OBJ_TUTORIAL && (g.floor >= 2 && (rand.Float64() < 0.85 || g.cu(7)) || g.dm(DM_STORM)) {
-		g.evT = 12 + rand.Float64()*20
+	if d.obj != OBJ_BOSS && d.obj != OBJ_TUTORIAL && (g.floor >= 2 && (g.rnd() < 0.85 || g.cu(7)) || g.dm(DM_STORM)) {
+		g.evT = 12 + g.rnd()*20
 		if g.dm(DM_STORM) {
 			g.evT = 6
 		}
-		g.evKind = rand.Intn(NEV)
+		g.evKind = g.rndN(NEV)
 	}
 }
 
@@ -155,8 +154,8 @@ func (g *Game) levelModTick(dt float64) {
 		for _, c := range g.crumble {
 			c.t -= dt
 			x, y := float64(c.i%w.W)+0.5, float64(c.i/w.W)+0.5
-			if rand.Float64() < 0.5 && len(g.parts) < 1400 {
-				g.parts = append(g.parts, Part{x + rand.Float64() - 0.5, y + 0.5, 0, 2, 0.4, 0.4, 20, 1, mats[w.mat[c.i]].col, cGrey1})
+			if g.rnd() < 0.5 && len(g.parts) < 1400 {
+				g.parts = append(g.parts, Part{x + g.rnd() - 0.5, y + 0.5, 0, 2, 0.4, 0.4, 20, 1, mats[w.mat[c.i]].col, cGrey1})
 			}
 			if c.t <= 0 {
 				if m := w.mat[c.i]; m != EMPTY && m != BEDROCK && !mats[m].special {
@@ -176,12 +175,12 @@ func (g *Game) levelModTick(dt float64) {
 		if g.evT <= 0 {
 			g.startEvent(g.evKind)
 			// more events can follow in the same level
-			if rand.Float64() < 0.6 || g.dm(DM_STORM) || g.cu(7) && rand.Float64() < 0.8 {
-				g.evT = 18 + rand.Float64()*18
+			if g.rnd() < 0.6 || g.dm(DM_STORM) || g.cu(7) && g.rnd() < 0.8 {
+				g.evT = 18 + g.rnd()*18
 				if g.dm(DM_STORM) {
-					g.evT = 9 + rand.Float64()*6
+					g.evT = 9 + g.rnd()*6
 				}
-				g.evKind = rand.Intn(NEV)
+				g.evKind = g.rndN(NEV)
 			}
 		}
 	}
@@ -221,10 +220,10 @@ func (g *Game) startEvent(k int) {
 		playSound(sndBoom)
 	case EV_CRYSTALRAIN:
 		for n := 0; n < 18; n++ {
-			x := g.lx + (rand.Float64()-0.5)*30
-			y := g.ly - 12 - rand.Float64()*10
+			x := g.lx + (g.rnd()-0.5)*30
+			y := g.ly - 12 - g.rnd()*10
 			if w.in(int(x), int(y)) && w.mat[w.idx(int(x), int(y))] == EMPTY {
-				g.falls = append(g.falls, fallObj{x, y, rand.Float64() * 4, CRYSTAL})
+				g.falls = append(g.falls, fallObj{x, y, g.rnd() * 4, CRYSTAL})
 			}
 		}
 	case EV_GOLDRUSH:
@@ -232,8 +231,8 @@ func (g *Game) startEvent(k int) {
 		playSound(sndCoin)
 	case EV_FLOOD:
 		for n, tries := 0, 0; n < 4 && tries < 200; tries++ {
-			a := rand.Float64() * 6.283
-			r := 15 + rand.Float64()*10
+			a := g.rnd() * 6.283
+			r := 15 + g.rnd()*10
 			x, y := int(g.lx+math.Cos(a)*r), int(g.ly+math.Sin(a)*r)
 			if !w.in(x, y) {
 				continue
@@ -255,7 +254,7 @@ func (g *Game) startEvent(k int) {
 func (g *Game) dropNearPlayer() {
 	w := g.w
 	for tries := 0; tries < 30; tries++ {
-		x := int(g.lx) + rand.Intn(17) - 8
+		x := int(g.lx) + g.rndN(17) - 8
 		for y := int(g.ly) - 1; y > int(g.ly)-14 && y > 1; y-- {
 			if !w.in(x, y) {
 				break

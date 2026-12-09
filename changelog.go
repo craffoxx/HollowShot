@@ -8,6 +8,11 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.20.5-beta", []string{
+		"Tages- und Wochen-Run ohne Glück: jeder Zufallswurf im Level",
+		"  (Krits, Truhen, Drops, Ereignisse, Boss-Muster) ist für alle",
+		"  gleich. Chancen wirken weiter, nur gleichmäßig verteilt.",
+	}},
 	{"1.20.4-beta", []string{
 		"Tages- und Wochen-Run: alle starten mit gleichen Bedingungen.",
 		"  Seelenschmiede, Kugel-Meisterschaft und eigene Fluch-Stufe",

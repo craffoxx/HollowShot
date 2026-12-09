@@ -665,6 +665,37 @@ func main() {
 		}
 		return
 	}
+	if os.Getenv("LUCKTEST") != "" {
+		resizeFB(640, 360)
+		demoMode = true
+		play := func(seedNoise int64) (string, time.Duration) {
+			g := newGame()
+			g.startDaily()
+			g.pickDoor(0)
+			rand.Seed(seedNoise) // different "real" randomness per player
+			bot := &simBot{}
+			t0 := time.Now()
+			n := 0
+			for k := 0; k < 1200 && g.st == ST_PLAY; k++ {
+				bot.step(g, 1.0/60)
+				g.update(1.0 / 60)
+				g.render()
+				in.endFrame()
+				n++
+			}
+			// the 5th crit roll and an enemy-kind pick right after must not depend on the player
+			g.luckN = nil
+			a := []float64{}
+			for i := 0; i < 5; i++ {
+				a = append(a, g.rnd())
+			}
+			return fmt.Sprintf("%.4f", a), time.Since(t0) / time.Duration(maxi(n, 1))
+		}
+		a, t1 := play(1)
+		b, t2 := play(99)
+		fmt.Println("gleiche Würfe:", a == b, a, "frame", t1, t2)
+		return
+	}
 	if os.Getenv("QUIPS") != "" {
 		for _, c := range []string{"Herabstürzendes Geröll von der Decke", "Du bist in die Lava geraten!", "Pfeilfalle", "Spinnennetz", "Einschlag von Glutherz", "Feuerball von Glutherz", "Glutherz hat dich überrannt!", "Die Fäulnis hat dich erwischt!", "xyz"} {
 			fmt.Printf("%-40s -> %s\n", c, deathQuip(c))
@@ -1995,12 +2026,15 @@ func tutTest() {
 				in.l = true
 			case TS_CTRL:
 				w := g.w
-				for r := 2.0; r < 15; r++ {
-					x, y := int(g.lx+r), int(g.ly)
-					if w.in(x, y) && w.mat[w.idx(x, y)] != EMPTY {
-						w.rev[w.idx(x, y)] = 1
-						in.mx, in.my = scr(float64(x)+0.5, float64(y)+0.5)
-						break
+			found:
+				for r := 2.0; r < 30; r++ {
+					for _, d := range [][2]float64{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+						x, y := int(g.lx+r*d[0]), int(g.ly+r*d[1])
+						if w.in(x, y) && w.mat[w.idx(x, y)] != EMPTY {
+							w.rev[w.idx(x, y)] = 1
+							in.mx, in.my = scr(float64(x)+0.5, float64(y)+0.5)
+							break found
+						}
 					}
 				}
 				in.keys[0x11] = true

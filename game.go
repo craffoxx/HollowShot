@@ -242,6 +242,7 @@ type Game struct {
 	heat, heatSnd     float64
 	ghostRec          map[int][]int16
 	ghostT            float64
+	luckN             map[uintptr]int
 	lockUntil         float64 // click protection after a level
 	needRelease       bool
 	delStep           int
@@ -383,6 +384,7 @@ func (g *Game) loadLevel() {
 	g.bi = d.biome
 	lvl := g.floor
 	g.dailySeed(2)
+	g.luckN = nil // fair luck restarts with every level
 	g.lvlT, g.lvlHurt, g.bossFightT = 0, false, 0
 	if d.obj == OBJ_BOSS || d.obj == OBJ_ARENA {
 		g.w = genArena(g.bi, lvl)
@@ -653,7 +655,7 @@ func (g *Game) paint(i int) {
 		}
 	}
 	if w.burn[i] > 0 {
-		c = []uint32{0xff8a3a, 0xffd040, 0xff4a20}[rand.Intn(3)]
+		c = []uint32{0xff8a3a, 0xffd040, 0xff4a20}[g.rndN(3)]
 	}
 	w.col[i] = c
 }
@@ -695,7 +697,7 @@ func (g *Game) damage(i int, amt float64) {
 	if m == GOLDEN {
 		g.goldHP -= amt * 0.5
 		g.goldFlash = 0.15
-		if rand.Float64() < 0.3 {
+		if g.rnd() < 0.3 {
 			g.burst(float64(i%w.W)+0.5, float64(i/w.W)+0.5, 3, cYellow, cWhite, 14, 10, 0.5, 2)
 		}
 		if g.goldHP <= 0 {
@@ -706,7 +708,7 @@ func (g *Game) damage(i int, amt float64) {
 	if w.frozen[i] != 0 {
 		amt *= 3
 	}
-	if c := g.mods.crit + g.critAdd; c > 0 && rand.Float64() < c {
+	if c := g.mods.crit + g.critAdd; c > 0 && g.rnd() < c {
 		amt *= 3
 		g.relicCrit(i)
 		if g.critFloatT < g.time {
@@ -762,9 +764,9 @@ func (g *Game) destroy(i int) {
 	g.biomeDestroy(i, m)
 	g.objDestroy(i, m)
 	breakSound(m)
-	if len(g.parts) < 1400 && rand.Float64() < 0.4*partMul(g) {
-		a := rand.Float64() * 6.283
-		g.parts = append(g.parts, Part{float64(x) + 0.5, float64(y) + 0.5, math.Cos(a) * 8, -4 - rand.Float64()*10, 0.8, 0.8, 40, 3, tx[0], tx[2]})
+	if len(g.parts) < 1400 && g.rnd() < 0.4*partMul(g) {
+		a := g.rnd() * 6.283
+		g.parts = append(g.parts, Part{float64(x) + 0.5, float64(y) + 0.5, math.Cos(a) * 8, -4 - g.rnd()*10, 0.8, 0.8, 40, 3, tx[0], tx[2]})
 	}
 	switch m {
 	case UPGRADE:
@@ -782,7 +784,7 @@ func (g *Game) destroy(i int) {
 		g.burst(float64(x)+0.5, float64(y)+0.5, 6, cWhite, cPink, 12, 0, 0.4, 2)
 	case BONUS:
 		g.floodClear(x, y, BONUS)
-		g.addBonus(rand.Intn(NBON), 20)
+		g.addBonus(g.rndN(NBON), 20)
 		g.burst(float64(x)+0.5, float64(y)+0.5, 30, cWhite, cYellow, 24, 0, 0.9, 3)
 		g.ringFx(float64(x)+0.5, float64(y)+0.5, 5, cYellow, 1)
 	case NEST:
@@ -803,11 +805,11 @@ func (g *Game) destroy(i int) {
 		for _, d := range []int{1, -1, w.W, -w.W} {
 			g.pendD = append(g.pendD, pend{i + d, 2.5})
 		}
-		if rand.Float64() < 0.35 {
+		if g.rnd() < 0.35 {
 			g.burst(float64(x)+0.5, float64(y)+0.5, 3, cWhite, 0x9fe4ff, 16, 20, 0.4, 2)
 		}
 	}
-	if g.mods.chain > 0 && rand.Float64() < g.mods.chain && len(g.pendX) < 40 {
+	if g.mods.chain > 0 && g.rnd() < g.mods.chain && len(g.pendX) < 40 {
 		g.pendX = append(g.pendX, pendE{float64(x) + 0.5, float64(y) + 0.5, 2.2, 2.5})
 	}
 }
@@ -835,9 +837,9 @@ func (g *Game) floodClear(x, y int, m uint8) {
 func (g *Game) burst(x, y float64, n int, c, c2 uint32, speed, grav, life, size float64) {
 	n = int(math.Ceil(float64(n) * partMul(g)))
 	for k := 0; k < n && len(g.parts) < 1600; k++ {
-		a := rand.Float64() * 6.283
-		s := speed * (0.3 + rand.Float64()*0.7)
-		l := life * (0.6 + rand.Float64()*0.4)
+		a := g.rnd() * 6.283
+		s := speed * (0.3 + g.rnd()*0.7)
+		l := life * (0.6 + g.rnd()*0.4)
 		g.parts = append(g.parts, Part{x, y, math.Cos(a) * s, math.Sin(a) * s, l, l, grav, size, c, c2})
 	}
 }
@@ -942,11 +944,11 @@ func (g *Game) statusTick() {
 			w.inP[i] = false
 			continue
 		}
-		if rand.Float64() < 0.04 && len(g.parts) < 1400 {
-			g.parts = append(g.parts, Part{float64(i%w.W) + rand.Float64(), float64(i / w.W), 0, -3, 0.9, 0.9, -2, 2, 0xb0ff70, 0x2f6a25})
+		if g.rnd() < 0.04 && len(g.parts) < 1400 {
+			g.parts = append(g.parts, Part{float64(i%w.W) + g.rnd(), float64(i / w.W), 0, -3, 0.9, 0.9, -2, 2, 0xb0ff70, 0x2f6a25})
 		}
-		if p > 0.8 && rand.Float64() < 0.35 {
-			j := i + nb[rand.Intn(4)]
+		if p > 0.8 && g.rnd() < 0.35 {
+			j := i + nb[g.rndN(4)]
 			if j >= 0 && j < len(w.mat) && w.poison[j] < float32(p*0.5) {
 				g.addPoison(j, p*0.62)
 			}
@@ -974,13 +976,13 @@ func (g *Game) statusTick() {
 			w.inB[i] = false
 			continue
 		}
-		if rand.Float64() < 0.12 && len(g.parts) < 1400 {
-			g.parts = append(g.parts, Part{float64(i%w.W) + rand.Float64(), float64(i / w.W), (rand.Float64() - 0.5) * 2, -6, 0.6, 0.6, -8, 3, 0xffd040, 0xb8322e})
+		if g.rnd() < 0.12 && len(g.parts) < 1400 {
+			g.parts = append(g.parts, Part{float64(i%w.W) + g.rnd(), float64(i / w.W), (g.rnd() - 0.5) * 2, -6, 0.6, 0.6, -8, 3, 0xffd040, 0xb8322e})
 		}
-		j := i + nb[rand.Intn(4)]
+		j := i + nb[g.rndN(4)]
 		if j >= 0 && j < len(w.mat) {
 			jm := w.mat[j]
-			if jm != EMPTY && rand.Float64() < 0.12+mats[jm].flam*0.9 {
+			if jm != EMPTY && g.rnd() < 0.12+mats[jm].flam*0.9 {
 				g.ignite(j, b*(0.55+mats[jm].flam))
 			}
 		}
@@ -995,8 +997,8 @@ func (g *Game) seedCorruption() {
 	w := g.w
 	n := 2 + g.floor/3
 	for k := 0; k < n; k++ {
-		x := 3 + rand.Intn(w.W-6)
-		y := int(float64(w.H)*0.55) + rand.Intn(int(float64(w.H)*0.4))
+		x := 3 + g.rndN(w.W-6)
+		y := int(float64(w.H)*0.55) + g.rndN(int(float64(w.H)*0.4))
 		for dy := -1; dy <= 1; dy++ {
 			for dx := -1; dx <= 1; dx++ {
 				g.corrupt(w.idx(x+dx, y+dy))
@@ -1035,7 +1037,7 @@ func (g *Game) curseBurst(x, y int) {
 		return
 	}
 	for k := 0; k < 10; k++ {
-		dx, dy := rand.Intn(7)-3, rand.Intn(7)-3
+		dx, dy := g.rndN(7)-3, g.rndN(7)-3
 		if w.in(x+dx, y+dy) {
 			g.corrupt(w.idx(x+dx, y+dy))
 		}
@@ -1050,7 +1052,7 @@ func (g *Game) corrStep() {
 	if n == 0 {
 		return
 	}
-	k := rand.Intn(n)
+	k := g.rndN(n)
 	i := int(w.cList[k])
 	if w.mat[i] != CORRUPT {
 		w.cList[k] = w.cList[n-1]
@@ -1058,7 +1060,7 @@ func (g *Game) corrStep() {
 		return
 	}
 	var j int
-	if rand.Float64() < 0.18 {
+	if g.rnd() < 0.18 {
 		x, y := i%w.W, i/w.W
 		dx, dy := g.lx-float64(x), g.ly-float64(y)
 		if math.Abs(dx) > math.Abs(dy) {
@@ -1067,13 +1069,13 @@ func (g *Game) corrStep() {
 			j = i + int(math.Copysign(1, dy))*w.W
 		}
 	} else {
-		j = i + []int{1, -1, w.W, -w.W}[rand.Intn(4)]
+		j = i + []int{1, -1, w.W, -w.W}[g.rndN(4)]
 	}
 	if j < 0 || j >= len(w.mat) {
 		return
 	}
 	jm := w.mat[j]
-	if jm == EMPTY || (mats[jm].soft && rand.Float64() < 0.1) {
+	if jm == EMPTY || (mats[jm].soft && g.rnd() < 0.1) {
 		g.corrupt(j)
 	}
 }
@@ -1125,13 +1127,13 @@ func (g *Game) grantRune(x, y float64) {
 			up = append(up, k)
 		}
 	}
-	if rand.Float64() < 0.3 || len(up) == 0 {
+	if g.rnd() < 0.3 || len(up) == 0 {
 		n := 3 + g.floor/4
 		g.splitters += n
 		g.toast(fmt.Sprintf("Rune: +%d Splitter", n), cPink)
 		return
 	}
-	k := up[rand.Intn(len(up))]
+	k := up[g.rndN(len(up))]
 	g.loadout[k].lvl++
 	g.toast(fmt.Sprintf("Rune: %s auf Stufe %d", g.loadout[k].v.name, g.loadout[k].lvl), cGreen)
 }
@@ -1295,7 +1297,7 @@ func (g *Game) fireAt(a, power float64) {
 		fired = append(fired, b)
 	}
 	g.shots++
-	if g.mods.multi > 0 && rand.Float64() < g.mods.multi {
+	if g.mods.multi > 0 && g.rnd() < g.mods.multi {
 		fired = append(fired, g.spawnBall(sl, g.lx, g.ly, a+0.25))
 	}
 	g.relicFire(sl, a, g.aiming || g.slingNow, fired)
@@ -1304,9 +1306,9 @@ func (g *Game) fireAt(a, power float64) {
 		g.fireCD /= 1 + 0.3*math.Max(0, g.mult-1)
 	}
 	g.recoil = 0.15
-	playSoundV(sndShoot, 0.8, 0.95+rand.Float64()*0.1)
+	playSoundV(sndShoot, 0.8, 0.95+g.rnd()*0.1)
 	g.burst(g.lx+math.Cos(a)*1.2, g.ly+math.Sin(a)*1.2, 6, cWhite, sl.v.look.c1, 14, 0, 0.25, 2)
-	if sl.v.has(T_BLUTIG) && rand.Float64() < 0.04 {
+	if sl.v.has(T_BLUTIG) && g.rnd() < 0.04 {
 		g.hurt("Die Blutige Kugel fordert ihren Tribut!")
 	}
 }
@@ -1540,7 +1542,7 @@ func (g *Game) updatePlay(dt float64) {
 		if g.corrSeedT <= 0 && g.door.obj != OBJ_BOSS {
 			g.corrSeedT = math.Max(12, 32-float64(g.floor))
 			for tries := 0; tries < 200; tries++ {
-				x, y := 2+rand.Intn(w.W-4), 2+rand.Intn(w.H-4)
+				x, y := 2+g.rndN(w.W-4), 2+g.rndN(w.H-4)
 				i := w.idx(x, y)
 				if w.mat[i] == EMPTY && w.rev[i] != 0 && math.Hypot(float64(x)-g.lx, float64(y)-g.ly) > 25 {
 					for dy := -1; dy <= 1; dy++ {

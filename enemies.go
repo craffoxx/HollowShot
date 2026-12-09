@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"math"
-	"math/rand"
 )
 
 // Small enemies between the bosses: bats swoop at you, stone worms eat
@@ -57,10 +56,10 @@ func (g *Game) spawnLevelEnemies() {
 		g.spawnEnemy(g.pickEnemyKind(), 25)
 	}
 	// champion: a named mini boss that guards an artifact
-	if g.floor >= 8 && d.obj != OBJ_VAULT && d.obj != OBJ_MERCH && rand.Float64() < 0.25 {
-		kind := []int{EN_SLIME, EN_SPIDER, EN_GOLEM, EN_BAT}[rand.Intn(4)]
+	if g.floor >= 8 && d.obj != OBJ_VAULT && d.obj != OBJ_MERCH && g.rnd() < 0.25 {
+		kind := []int{EN_SLIME, EN_SPIDER, EN_GOLEM, EN_BAT}[g.rndN(4)]
 		if e := g.spawnEnemy(kind, 30); e != nil {
-			e.champ = champNames[rand.Intn(len(champNames))]
+			e.champ = champNames[g.rndN(len(champNames))]
 			e.elite = true
 			e.hp *= 10
 			e.max = e.hp
@@ -72,21 +71,21 @@ func (g *Game) spawnLevelEnemies() {
 }
 
 func (g *Game) pickEnemyKind() int {
-	if g.floor >= 5 && rand.Float64() < 0.25 && (g.bi == BI_MUSH || g.bi == BI_VOID || g.bi == BI_CRYSTAL) {
+	if g.floor >= 5 && g.rnd() < 0.25 && (g.bi == BI_MUSH || g.bi == BI_VOID || g.bi == BI_CRYSTAL) {
 		return EN_SPIDER
 	}
-	if g.floor >= 7 && rand.Float64() < 0.2 && (g.bi == BI_MAGMA || g.bi == BI_FROST || g.bi == BI_MOSS) {
+	if g.floor >= 7 && g.rnd() < 0.2 && (g.bi == BI_MAGMA || g.bi == BI_FROST || g.bi == BI_MOSS) {
 		return EN_GOLEM
 	}
 	switch g.bi {
 	case BI_MOSS, BI_MAGMA:
-		return []int{EN_BAT, EN_WORM, EN_WORM}[rand.Intn(3)]
+		return []int{EN_BAT, EN_WORM, EN_WORM}[g.rndN(3)]
 	case BI_MUSH, BI_FROST:
-		return []int{EN_BAT, EN_SLIME, EN_SLIME}[rand.Intn(3)]
+		return []int{EN_BAT, EN_SLIME, EN_SLIME}[g.rndN(3)]
 	case BI_VOID:
-		return []int{EN_BAT, EN_WORM, EN_SLIME}[rand.Intn(3)]
+		return []int{EN_BAT, EN_WORM, EN_SLIME}[g.rndN(3)]
 	}
-	return []int{EN_BAT, EN_BAT, EN_SLIME}[rand.Intn(3)]
+	return []int{EN_BAT, EN_BAT, EN_SLIME}[g.rndN(3)]
 }
 
 // spawnEnemy places an enemy at least minD cells away from the player
@@ -97,7 +96,7 @@ func (g *Game) spawnEnemy(kind int, minD float64) *Enemy {
 		hp *= 2
 	}
 	for tries := 0; tries < 400; tries++ {
-		x, y := 3+rand.Intn(w.W-6), 4+rand.Intn(w.H-8)
+		x, y := 3+g.rndN(w.W-6), 4+g.rndN(w.H-8)
 		if math.Hypot(float64(x)-g.lx, float64(y)-g.ly) < minD {
 			continue
 		}
@@ -105,7 +104,7 @@ func (g *Game) spawnEnemy(kind int, minD float64) *Enemy {
 		if (kind == EN_WORM) != (m != EMPTY) || m == BEDROCK || (m != EMPTY && mats[m].special) {
 			continue
 		}
-		e := &Enemy{kind: kind, x: float64(x) + 0.5, y: float64(y) + 0.5, ang: rand.Float64() * 6.283, elite: g.eliteRoll()}
+		e := &Enemy{kind: kind, x: float64(x) + 0.5, y: float64(y) + 0.5, ang: g.rnd() * 6.283, elite: g.eliteRoll()}
 		if e.elite {
 			hp *= 3
 		}
@@ -121,7 +120,7 @@ func (g *Game) spawnEnemy(kind int, minD float64) *Enemy {
 			e.hp, e.r, e.size = hp*1.6, 1.0, 2
 		case EN_SPIDER:
 			e.hp, e.r = hp*1.5, 0.9
-			e.st = 1 + rand.Float64()*2
+			e.st = 1 + g.rnd()*2
 		case EN_GOLEM:
 			e.hp, e.r = hp*8, 1.4
 			e.st = 2
@@ -171,9 +170,9 @@ func (g *Game) updateEnemies(dt float64) {
 				// swoop at the player, then flutter away again
 				sp := 16.0
 				e.vx, e.vy = dx/dist*sp, dy/dist*sp
-				e.st = 1.1 + rand.Float64()
+				e.st = 1.1 + g.rnd()
 			} else if e.st < 0.6 {
-				e.ang += (rand.Float64() - 0.5) * 6 * dt
+				e.ang += (g.rnd() - 0.5) * 6 * dt
 				e.vx += (math.Cos(e.ang)*5 - e.vx) * 2 * dt
 				e.vy += (math.Sin(e.ang)*4 - e.vy) * 2 * dt
 			}
@@ -198,17 +197,17 @@ func (g *Game) updateEnemies(dt float64) {
 					diff := math.Remainder(target-e.ang, 2*math.Pi)
 					e.ang += math.Max(-0.5, math.Min(0.5, diff))
 				}
-				e.ang += (rand.Float64() - 0.5) * 0.6
+				e.ang += (g.rnd() - 0.5) * 0.6
 				nx, ny := e.x+math.Cos(e.ang), e.y+math.Sin(e.ang)
 				ix, iy := int(nx), int(ny)
 				if !w.in(ix, iy) || ix < 2 || iy < 2 || ix >= w.W-2 || iy >= w.H-2 || w.mat[w.idx(ix, iy)] == BEDROCK || mats[w.mat[w.idx(ix, iy)]].special {
-					e.ang += math.Pi * (0.5 + rand.Float64())
+					e.ang += math.Pi * (0.5 + g.rnd())
 				} else {
 					i := w.idx(ix, iy)
 					if w.mat[i] != EMPTY {
 						w.mat[i], w.hp[i] = EMPTY, 0
 						g.paint(i)
-						if w.rev[i] != 0 && rand.Float64() < 0.5 {
+						if w.rev[i] != 0 && g.rnd() < 0.5 {
 							g.burst(nx, ny, 2, mats[STONE].col, cGrey1, 6, 4, 0.3, 2)
 						}
 					}
@@ -230,10 +229,10 @@ func (g *Game) updateEnemies(dt float64) {
 						dir = -1
 					}
 					if dist > 30 {
-						dir = []float64{-1, 1}[rand.Intn(2)]
+						dir = []float64{-1, 1}[g.rndN(2)]
 					}
-					e.vx, e.vy = dir*(6+rand.Float64()*4), -14-rand.Float64()*6
-					e.st = 0.8 + rand.Float64()*0.8
+					e.vx, e.vy = dir*(6+g.rnd()*4), -14-g.rnd()*6
+					e.st = 0.8 + g.rnd()*0.8
 				}
 			}
 			nx, ny := e.x+e.vx*dt, e.y+e.vy*dt
@@ -266,7 +265,7 @@ func (g *Game) updateEnemies(dt float64) {
 				e.y = ny
 			}
 			if e.st <= 0 && dist < 22 {
-				e.st = 2.6 + rand.Float64()
+				e.st = 2.6 + g.rnd()
 				s := 12.0
 				g.projs = append(g.projs, Proj{x: e.x, y: e.y, vx: dx / dist * s, vy: dy / dist * s, life: 2.5, kind: 3, c1: cWhite, c2: 0xc0c0d0, src: "Spinnennetz"})
 			}
@@ -345,7 +344,7 @@ func (g *Game) damageEnemy(e *Enemy, d float64) bool {
 	g.addFloat(e.x, e.y-1, "+"+fmtNum(pv), cYellow, false)
 	col := []uint32{0x8a5ab0, 0xb08a6a, 0x7ad05a, 0xd0d0e0, 0x9a8a7a}[e.kind]
 	g.burst(e.x, e.y, 12, cWhite, col, 18, 0, 0.6, 2)
-	if rand.Float64() < 0.25 {
+	if g.rnd() < 0.25 {
 		g.splitters++
 		g.burst(e.x, e.y, 4, cPink, cWhite, 10, -6, 0.5, 2)
 	}
@@ -401,7 +400,7 @@ func (g *Game) nextWave() {
 	g.arenaWave++
 	n := 3 + g.arenaWave*3 + g.floor/4
 	for k := 0; k < n; k++ {
-		kind := []int{EN_BAT, EN_SLIME}[rand.Intn(2)]
+		kind := []int{EN_BAT, EN_SLIME}[g.rndN(2)]
 		if g.arenaWave == 3 && k == 0 {
 			kind = EN_WORM
 		}

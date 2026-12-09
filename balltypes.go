@@ -2,7 +2,6 @@ package main
 
 import (
 	"math"
-	"math/rand"
 )
 
 // The 47 hand-made ball types added to the 12 originals (+ Paria).
@@ -242,7 +241,7 @@ func (g *Game) newSpawn(b *Ball, ang float64) {
 				continue
 			}
 			a := ang + float64(k)*0.16
-			s := sp * (0.9 + rand.Float64()*0.2)
+			s := sp * (0.9 + g.rnd()*0.2)
 			g.spawnChild(b, CK_SHARD, b.x, b.y, math.Cos(a)*s, math.Sin(a)*s, g.bd(b)*0.6, 3, 3)
 		}
 	}
@@ -311,7 +310,7 @@ func (g *Game) newMove(b *Ball, s float64) bool {
 				g.damage(ci-1, g.bd(b)*0.6)
 				g.damage(ci+1, g.bd(b)*0.6)
 				b.life -= 0.5
-				if rand.Float64() < 0.4 {
+				if g.rnd() < 0.4 {
 					g.burst(b.x, b.y, 2, cGrey3, cGrey1, 10, 10, 0.3, 2)
 				}
 			}
@@ -361,7 +360,7 @@ func (g *Game) newTick(b *Ball, dt float64) {
 		if sp < b.sp0*3 {
 			setSpeed(b, sp*(1+1.3*dt))
 		}
-		if rand.Float64() < 0.6 && len(g.parts) < 1400 {
+		if g.rnd() < 0.6 && len(g.parts) < 1400 {
 			g.parts = append(g.parts, Part{b.x, b.y, -b.vx * 0.15, -b.vy * 0.15, 0.3, 0.3, 0, 2, cYellow, cRedL})
 		}
 	case B_TELE:
@@ -425,7 +424,7 @@ func (g *Game) newTick(b *Ball, dt float64) {
 				}
 			}
 		}
-		if rand.Float64() < 0.7 && len(g.parts) < 1400 {
+		if g.rnd() < 0.7 && len(g.parts) < 1400 {
 			g.parts = append(g.parts, Part{b.x, b.y, -b.vx * 0.05, -b.vy * 0.05, 0.5, 0.5, 0, 2, 0xffe080, cOrange})
 		}
 	case B_BLASE:
@@ -437,7 +436,7 @@ func (g *Game) newTick(b *Ball, dt float64) {
 		if b.st > 1.2 && b.n < 3 {
 			b.st = 0
 			b.n++
-			a := rand.Float64() * 6.283
+			a := g.rnd() * 6.283
 			if c := g.spawnChild(b, CK_CLONE, b.x, b.y, math.Cos(a)*sp, math.Sin(a)*sp, g.bd(b)*0.7, 6, 4); c != nil {
 				c.scale = 0.75
 				g.burst(b.x, b.y, 5, cWhite, 0x8ae0c0, 12, 0, 0.3, 2)
@@ -476,7 +475,7 @@ func (g *Game) newTick(b *Ball, dt float64) {
 		if b.age > 1.6 || b.life < 2 {
 			cols := []uint32{cRedL, cYellow, cGreen, cTeal, cPink, cOrange, cWhite, cPurple}
 			for k := 0; k < 8; k++ {
-				a := float64(k)*math.Pi/4 + rand.Float64()*0.3
+				a := float64(k)*math.Pi/4 + g.rnd()*0.3
 				if c := g.spawnChild(b, CK_SHARD, b.x, b.y, math.Cos(a)*30, math.Sin(a)*30, g.bd(b)*0.8, 3, 2.5); c != nil {
 					c.col = cols[k]
 				}
@@ -520,7 +519,7 @@ func (g *Game) newTick(b *Ball, dt float64) {
 	case B_GESCHUETZ:
 		if b.stuck && b.timer2 > 0.25 {
 			b.timer2 = 0
-			a := rand.Float64() * 6.283
+			a := g.rnd() * 6.283
 			if bo, ok := g.nearestBody(b.x, b.y, 18); ok {
 				a = math.Atan2(bo.y-b.y, bo.x-b.x)
 			}
@@ -584,7 +583,7 @@ func (g *Game) newTick(b *Ball, dt float64) {
 		if b.st > 1.0 && b.n < 4 {
 			b.st = 0
 			b.n++
-			a := rand.Float64() * 6.283
+			a := g.rnd() * 6.283
 			if c := g.spawnChild(b, CK_BEE, b.x, b.y, math.Cos(a)*20, math.Sin(a)*20, g.bd(b)*0.5, 3, 5); c != nil {
 				c.col = cYellow
 				c.target = -1
@@ -679,8 +678,8 @@ func (g *Game) newHit(b *Ball, ci int, d float64) bool {
 		}
 	case B_BEBEN:
 		for k, n := 0, 0; k < 20 && n < 4; k++ {
-			a := rand.Float64() * 6.283
-			rr := 1 + rand.Float64()*(4+0.3*L)
+			a := g.rnd() * 6.283
+			rr := 1 + g.rnd()*(4+0.3*L)
 			ix, iy := int(x+math.Cos(a)*rr), int(y+math.Sin(a)*rr)
 			if w.in(ix, iy) {
 				i := w.idx(ix, iy)
@@ -695,18 +694,18 @@ func (g *Game) newHit(b *Ball, ci int, d float64) bool {
 	case B_WURZEL:
 		cx, cy := ci%w.W, ci/w.W
 		for k := 0; k < 6+b.lvl; k++ {
-			dd := [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, 1}, {0, -1}}[rand.Intn(5)]
+			dd := [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, 1}, {0, -1}}[g.rndN(5)]
 			cx, cy = cx+dd[0], cy+dd[1]
 			if !w.in(cx, cy) {
 				break
 			}
 			g.damage(w.idx(cx, cy), d*0.7)
-			if rand.Float64() < 0.5 {
+			if g.rnd() < 0.5 {
 				g.burst(float64(cx)+0.5, float64(cy)+0.5, 1, 0x9a7a3a, 0x4a3a1a, 4, 0, 0.4, 2)
 			}
 		}
 	case B_SPORE:
-		if b.n < 4 && rand.Float64() < 0.35 {
+		if b.n < 4 && g.rnd() < 0.35 {
 			b.n++
 			if c := g.spawnChild(b, CK_TIMED, b.x, b.y, 0, 0, d*1.5, 1, 1.5); c != nil {
 				c.cr = 2 + 0.15*L
@@ -721,7 +720,7 @@ func (g *Game) newHit(b *Ball, ci int, d float64) bool {
 	case B_JUWEL:
 		// handled through the value multiplier
 	case B_WUERFEL:
-		switch rand.Intn(6) {
+		switch g.rndN(6) {
 		case 0:
 			g.explode(x, y, 1.6, d, cRedL)
 		case 1:
@@ -737,7 +736,7 @@ func (g *Game) newHit(b *Ball, ci int, d float64) bool {
 		case 3:
 			g.addPoison(ci, 3+L)
 		case 4:
-			a := rand.Float64() * 6.283
+			a := g.rnd() * 6.283
 			tx, ty := x+math.Cos(a)*4, y+math.Sin(a)*4
 			g.bolt(x, y, tx, ty)
 			if w.in(int(tx), int(ty)) {
@@ -770,7 +769,7 @@ func (g *Game) newHit(b *Ball, ci int, d float64) bool {
 		if m := w.mat[ci]; m == ORE || m == CRYSTAL {
 			ch = 0.4
 		}
-		if b.n < 6 && rand.Float64() < ch {
+		if b.n < 6 && g.rnd() < ch {
 			b.n++
 			g.splitters++
 			g.burst(x, y, 6, cPink, cWhite, 14, -6, 0.6, 2)
@@ -869,7 +868,7 @@ func (g *Game) updateChild(b *Ball, dt float64) {
 				tx, ty, ok = bo.x, bo.y, true
 			} else {
 				for k := 0; k < 12; k++ {
-					a := rand.Float64() * 6.283
+					a := g.rnd() * 6.283
 					ix, iy := int(b.x+math.Cos(a)*5), int(b.y+math.Sin(a)*5)
 					if w.in(ix, iy) && w.mat[w.idx(ix, iy)] != EMPTY && w.mat[w.idx(ix, iy)] != BEDROCK {
 						tx, ty, ok = float64(ix)+0.5, float64(iy)+0.5, true

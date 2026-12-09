@@ -114,7 +114,7 @@ func (g *Game) biomeTick(dt float64) {
 	case BI_MOSS:
 		// dug cells grow back: only next to moss, away from the player
 		for k := 0; k < 2 && len(g.dug) > 0; k++ {
-			j := rand.Intn(len(g.dug))
+			j := g.rndN(len(g.dug))
 			i := g.dug[j]
 			x, y := i%w.W, i/w.W
 			if w.mat[i] != EMPTY {
@@ -136,9 +136,9 @@ func (g *Game) biomeTick(dt float64) {
 					solid++
 				}
 			}
-			if solid >= 2 && (moss > 0 || rand.Float64() < 0.3) {
+			if solid >= 2 && (moss > 0 || g.rnd() < 0.3) {
 				m := uint8(MOSS)
-				if rand.Float64() < 0.05 {
+				if g.rnd() < 0.05 {
 					m = BLOOM
 				}
 				w.set(x, y, m)
@@ -151,7 +151,7 @@ func (g *Game) biomeTick(dt float64) {
 		if g.bioT > 0.2 {
 			g.bioT = 0
 			for k := 0; k < 60; k++ {
-				i := rand.Intn(len(w.mat))
+				i := g.rndN(len(w.mat))
 				if w.mat[i] == ICICLE && i > w.W && w.mat[i-w.W] == EMPTY {
 					g.dropCell(i)
 				}
@@ -165,8 +165,8 @@ func (g *Game) biomeTick(dt float64) {
 	case BI_VOID:
 		g.gravT -= dt
 		if g.gravT <= 0 {
-			g.gravT = 9 + rand.Float64()*4
-			g.gravDir = (g.gravDir + 1 + rand.Intn(3)) % 4
+			g.gravT = 9 + g.rnd()*4
+			g.gravDir = (g.gravDir + 1 + g.rndN(3)) % 4
 			g.toast("Die Schwerkraft kippt nach "+[]string{"unten", "links", "oben", "rechts"}[g.gravDir]+"!", cPurple)
 			g.shake = math.Max(g.shake, 1.5)
 		}
@@ -189,11 +189,11 @@ func (g *Game) biomeBallHit(b *Ball, ci int) float64 {
 	case CRYSTAL:
 		if g.bi == BI_CRYSTAL {
 			sp := math.Hypot(b.vx, b.vy)
-			b.vx, b.vy = rotate(b.vx, b.vy, (rand.Float64()-0.5)*0.7)
+			b.vx, b.vy = rotate(b.vx, b.vy, (g.rnd()-0.5)*0.7)
 			if base := ballDefs[b.t].speed * g.mods.speed; sp < base*1.7 {
 				setSpeed(b, sp*1.12)
 			}
-			if rand.Float64() < 0.3 {
+			if g.rnd() < 0.3 {
 				g.burst(b.x, b.y, 3, cWhite, 0x9fe4ff, 12, 0, 0.3, 2)
 			}
 		}
@@ -217,7 +217,7 @@ func (g *Game) biomeBallHit(b *Ball, ci int) float64 {
 // biomeDestroy: a cell was destroyed
 func (g *Game) biomeDestroy(i int, m uint8) {
 	w := g.w
-	if m == MUSH && g.bi == BI_MUSH && g.rs.depth == 0 && rand.Float64() < 0.2 {
+	if m == MUSH && g.bi == BI_MUSH && g.rs.depth == 0 && g.rnd() < 0.2 {
 		g.rs.depth++
 		x, y := float64(i%w.W)+0.5, float64(i/w.W)+0.5
 		g.areaDmg(x, y, 1.7, 2.5*w.hpMult)
@@ -329,11 +329,11 @@ func (g *Game) flowLava() {
 				t = i + w.W
 			} else {
 				s := []int{1, -1}
-				if rand.Intn(2) == 0 {
+				if g.rndN(2) == 0 {
 					s = []int{-1, 1}
 				}
 				for _, o := range s {
-					if w.mat[i+o] == EMPTY && rand.Float64() < 0.6 {
+					if w.mat[i+o] == EMPTY && g.rnd() < 0.6 {
 						t = i + o
 						break
 					}
@@ -341,8 +341,8 @@ func (g *Game) flowLava() {
 			}
 			if t < 0 {
 				// slowly eat into soft rock next to it
-				if rand.Float64() < 0.004 {
-					o := []int{1, -1, w.W}[rand.Intn(3)]
+				if g.rnd() < 0.004 {
+					o := []int{1, -1, w.W}[g.rndN(3)]
 					if mats[w.mat[i+o]].soft {
 						w.mat[i+o] = LAVA
 						g.paint(i + o)
@@ -355,7 +355,7 @@ func (g *Game) flowLava() {
 			moved[t] = true
 			g.paint(i)
 			g.paint(t)
-			if rand.Float64() < 0.03 && len(g.parts) < 1400 {
+			if g.rnd() < 0.03 && len(g.parts) < 1400 {
 				g.parts = append(g.parts, Part{float64(t%w.W) + 0.5, float64(t / w.W), 0, -4, 0.6, 0.6, -4, 2, cYellow, cOrange})
 			}
 		}
@@ -378,7 +378,7 @@ func (g *Game) coolLava(i int) {
 	w.mat[i] = MAGMA
 	w.hp[i] = float32(mats[MAGMA].hp * w.hpMult * 0.5)
 	g.paint(i)
-	if rand.Float64() < 0.4 {
+	if g.rnd() < 0.4 {
 		g.burst(float64(i%w.W)+0.5, float64(i/w.W)+0.5, 3, 0x9a9a9a, 0x5a5a5a, 8, -8, 0.6, 2)
 	}
 }

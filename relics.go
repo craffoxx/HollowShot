@@ -374,8 +374,8 @@ func (g *Game) relicFire(sl Slot, a float64, sling bool, balls []*Ball) {
 		w := g.w
 		for k := 0; k < 6; k++ {
 			for tries := 0; tries < 20; tries++ {
-				aa := rand.Float64() * 6.283
-				d := 2 + rand.Float64()*8
+				aa := g.rnd() * 6.283
+				d := 2 + g.rnd()*8
 				tx, ty := int(g.lx+math.Cos(aa)*d), int(g.ly+math.Sin(aa)*d)
 				if w.in(tx, ty) && w.mat[w.idx(tx, ty)] != EMPTY && w.mat[w.idx(tx, ty)] != BEDROCK {
 					g.bolt(g.lx, g.ly, float64(tx)+0.5, float64(ty)+0.5)
@@ -413,7 +413,7 @@ func (g *Game) relicBallEnd(b *Ball) {
 		g.explode(b.x, b.y, 2+g.mods.expl, g.bd(b)*1.5, 0xb0b0c0)
 	}
 	if g.rel(R_RUECKKEHR) && !b.returned && b.ck == CK_NONE && !b.child {
-		c := g.spawnBall(Slot{b.v, b.lvl}, g.lx, g.ly, rand.Float64()*6.283)
+		c := g.spawnBall(Slot{b.v, b.lvl}, g.lx, g.ly, g.rnd()*6.283)
 		c.returned = true
 		c.life *= 0.5
 		c.maxAge *= 0.5
@@ -433,14 +433,14 @@ func (g *Game) relicDestroy(i, m int, poisoned bool) {
 	g.rs.pixels++
 	p := g.rs.pixels
 	d := g.ballDmg(B_BASIC, 2)
-	if g.rel(R_FUNKENSCHALE) && rand.Float64() < 0.06 {
+	if g.rel(R_FUNKENSCHALE) && g.rnd() < 0.06 {
 		for _, o := range []int{1, -1, w.W, -w.W} {
 			g.damage(i+o, d)
 		}
 		g.burst(x, y, 4, cYellow, cOrange, 12, 0, 0.3, 2)
 	}
-	if g.rel(R_KETTENGLIED) && rand.Float64() < 0.03 {
-		a := rand.Float64() * 6.283
+	if g.rel(R_KETTENGLIED) && g.rnd() < 0.03 {
+		a := g.rnd() * 6.283
 		g.lineDmg(x, y, math.Cos(a), math.Sin(a), 6, d*1.5, 0xc0c0d0)
 	}
 	if g.rel(R_GIFTPHIOLE) && poisoned {
@@ -467,7 +467,7 @@ func (g *Game) relicDestroy(i, m int, poisoned bool) {
 	}
 	if g.rel(R_STERNENSTAUB) && p%60 == 0 {
 		if v := plainBall(B_METEOR); v != nil {
-			sx := g.lx + (rand.Float64()-0.5)*16
+			sx := g.lx + (g.rnd()-0.5)*16
 			b := g.spawnBall(Slot{v, 2}, sx, math.Max(2, g.ly-14), math.Pi/2)
 			b.child = true
 		}
@@ -483,7 +483,7 @@ func (g *Game) relicHurt() bool {
 		g.toast("Kristallherz: Schild zerbrochen!", 0x7ad8ff)
 		return true
 	}
-	if g.rel(R_SPIEGELSCHERBE) && rand.Float64() < 0.12 {
+	if g.rel(R_SPIEGELSCHERBE) && g.rnd() < 0.12 {
 		g.invuln = 1
 		g.ringFx(g.lx, g.ly, 2.5, 0xd8e8ff, 0)
 		g.toast("Spiegelscherbe: abgewehrt!", 0xd8e8ff)
@@ -522,7 +522,7 @@ func (g *Game) relicLevelStart() {
 	g.rs.hurtLevel = false
 	g.rs.levelT = 0
 	g.rs.shield = g.rel(R_KRISTALLHERZ) && g.door.obj == OBJ_BOSS
-	g.rs.dice = rand.Intn(4)
+	g.rs.dice = g.rndN(4)
 	g.rs.tStorm, g.rs.tLight, g.rs.tBee = 0, 0, 0
 	g.pendShots = nil
 	if g.rel(R_SANDUHR) && g.objTime > 0 && g.door.obj != OBJ_SURVIVE {
@@ -542,8 +542,8 @@ func (g *Game) relicLevelStart() {
 }
 
 func (g *Game) relicLevelDone() {
-	if g.rel(R_SCHMIEDEHAMMER) && len(g.loadout) > 0 && rand.Float64() < 0.35 {
-		k := rand.Intn(len(g.loadout))
+	if g.rel(R_SCHMIEDEHAMMER) && len(g.loadout) > 0 && g.rnd() < 0.35 {
+		k := g.rndN(len(g.loadout))
 		g.loadout[k].lvl++
 		g.toast("Schmiedehammer: "+g.loadout[k].v.name+" steigt auf!", cGrey3)
 	}
@@ -579,7 +579,7 @@ func (g *Game) relicExplode(x, y, r float64) {
 	if g.rel(R_SPRENGMEISTER) || g.rel(R_FROSTKERN) {
 		ri := int(r) + 1
 		for k := 0; k < 10; k++ {
-			a := rand.Float64() * 6.283
+			a := g.rnd() * 6.283
 			ix, iy := int(x+math.Cos(a)*float64(ri)), int(y+math.Sin(a)*float64(ri))
 			if !w.in(ix, iy) {
 				continue
@@ -599,14 +599,14 @@ func (g *Game) relicExplode(x, y, r float64) {
 	if g.rel(R_FUNKENREGEN) {
 		dummy := &Ball{t: B_BASIC, v: ballCatalog[B_BASIC], lvl: 2}
 		for k := 0; k < 4; k++ {
-			a := rand.Float64() * 6.283
+			a := g.rnd() * 6.283
 			g.spawnChild(dummy, CK_SHARD, x, y, math.Cos(a)*28, math.Sin(a)*28, g.ballDmg(B_BASIC, 3), 3, 2)
 		}
 	}
 }
 
 func (g *Game) relicCrit(i int) {
-	if g.rel(R_ZORNKRONE) && g.rs.depth == 0 && rand.Float64() < 0.5 {
+	if g.rel(R_ZORNKRONE) && g.rs.depth == 0 && g.rnd() < 0.5 {
 		g.rs.depth++
 		w := g.w
 		g.areaDmg(float64(i%w.W)+0.5, float64(i/w.W)+0.5, 1.3, g.ballDmg(B_BASIC, 2))
@@ -617,7 +617,7 @@ func (g *Game) relicCrit(i int) {
 
 func (g *Game) relicBounce(b *Ball) {
 	b.bounces++
-	if g.rel(R_PRISMENSTEIN) && rand.Float64() < 0.4 {
+	if g.rel(R_PRISMENSTEIN) && g.rnd() < 0.4 {
 		w := g.w
 		ix, iy := int(b.x), int(b.y)
 		for _, d := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
@@ -628,7 +628,7 @@ func (g *Game) relicBounce(b *Ball) {
 			if m := w.mat[j]; m == EMPTY || m == BEDROCK {
 				continue
 			}
-			switch rand.Intn(3) {
+			switch g.rndN(3) {
 			case 0:
 				g.addPoison(j, 2)
 			case 1:
@@ -694,7 +694,7 @@ func (g *Game) relicTick(dt float64) {
 			} else {
 				w := g.w
 				for tries := 0; tries < 30; tries++ {
-					tx, ty := int(g.lx)+rand.Intn(17)-8, int(g.ly)+rand.Intn(17)-8
+					tx, ty := int(g.lx)+g.rndN(17)-8, int(g.ly)+g.rndN(17)-8
 					if w.in(tx, ty) && w.mat[w.idx(tx, ty)] != EMPTY && w.mat[w.idx(tx, ty)] != BEDROCK {
 						g.bolt(float64(tx), float64(ty)-10, float64(tx)+0.5, float64(ty)+0.5)
 						g.areaDmg(float64(tx)+0.5, float64(ty)+0.5, 2, g.ballDmg(B_LIGHT, 3)*3)

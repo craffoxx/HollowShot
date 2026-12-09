@@ -1,8 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"math"
 	"math/rand"
+	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -269,4 +272,49 @@ func (g *Game) drawGhost() {
 	z := g.zoom
 	blendRect(int(sx-z*plHalfW), int(sy-z*plHalfH), int(2*z*plHalfW), int(2*z*plHalfH), 0x9fe4ff, 0.35)
 	drawTextC(int(sx), int(sy-z*plHalfH)-10, "BESTLEISTUNG", 0x9fe4ff, 1)
+}
+
+// Fair luck in daily and weekly runs: every random roll in a level comes
+// from a fixed sequence per code location (reset at level start), so the
+// n-th roll of the same kind is identical for every player. Chances still
+// work (a 20% roll hits evenly every 5th time), only the luck is gone.
+var luckKey = map[uintptr]float64{}
+
+func (g *Game) rnd() float64 {
+	if !g.daily {
+		return rand.Float64()
+	}
+	pc, _, _, _ := runtime.Caller(1)
+	return g.rndAt(pc)
+}
+
+func (g *Game) rndAt(pc uintptr) float64 {
+	off, ok := luckKey[pc]
+	if !ok {
+		fr, _ := runtime.CallersFrames([]uintptr{pc}).Next()
+		h := uint32(2166136261)
+		for _, c := range filepath.Base(fr.File) + fmt.Sprint(fr.Line) {
+			h = (h ^ uint32(c)) * 16777619
+		}
+		off = float64(h%100000) / 100000
+		luckKey[pc] = off
+	}
+	if g.luckN == nil {
+		g.luckN = map[uintptr]int{}
+	}
+	n := g.luckN[pc]
+	g.luckN[pc] = n + 1
+	v := off + float64(n)*0.6180339887498949
+	return v - math.Floor(v)
+}
+
+func (g *Game) rndN(n int) int {
+	if n <= 0 {
+		return 0
+	}
+	if !g.daily {
+		return rand.Intn(n)
+	}
+	pc, _, _, _ := runtime.Caller(1)
+	return minI(int(g.rndAt(pc)*float64(n)), n-1)
 }

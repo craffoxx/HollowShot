@@ -207,7 +207,7 @@ func (g *Game) stepScree() {
 			t := -1
 			if w.mat[i+w.W] == EMPTY {
 				t = i + w.W
-			} else if d := []int{-1, 1}[rand.Intn(2)]; w.mat[i+w.W+d] == EMPTY && w.mat[i+d] == EMPTY {
+			} else if d := []int{-1, 1}[g.rndN(2)]; w.mat[i+w.W+d] == EMPTY && w.mat[i+d] == EMPTY {
 				t = i + w.W + d
 			}
 			if t < 0 {
@@ -291,8 +291,8 @@ func (g *Game) drawPortals() {
 		fillCircle(sx, sy, core+1, p.col)
 		fillCircle(sx, sy, core, cWhite)
 		// sparks drifting into the vortex
-		if rand.Float64() < 0.25 && len(g.parts) < 1400 {
-			a := rand.Float64() * 6.283
+		if g.rnd() < 0.25 && len(g.parts) < 1400 {
+			a := g.rnd() * 6.283
 			d := 2.4
 			g.parts = append(g.parts, Part{p.x + math.Cos(a)*d, p.y + math.Sin(a)*d, -math.Cos(a) * 4, -math.Sin(a) * 4, 0.5, 0.5, 0, 1, cWhite, p.col})
 		}

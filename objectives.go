@@ -145,7 +145,7 @@ func (g *Game) goal2Tick(dt float64) {
 		g.drillStuck = blocked
 		if !blocked {
 			g.drillY++
-			if rand.Float64() < 0.4 {
+			if g.rnd() < 0.4 {
 				g.burst(g.drillX, g.drillY+2, 3, cGrey3, cGrey1, 12, 6, 0.4, 2)
 			}
 		}

@@ -2,7 +2,6 @@ package main
 
 import (
 	"math"
-	"math/rand"
 )
 
 const (
@@ -225,7 +224,7 @@ func (g *Game) splitHalf(b *Ball) {
 	c := *b
 	c.child = true
 	c.tn = 0
-	a := 0.3 + rand.Float64()*0.3
+	a := 0.3 + g.rnd()*0.3
 	c.vx, c.vy = rotate(b.vx, b.vy, a)
 	b.vx, b.vy = rotate(b.vx, b.vy, -a)
 	g.spawnQ = append(g.spawnQ, &c)
@@ -323,12 +322,12 @@ func (g *Game) traitHit(b *Ball, ci int) {
 			g.damage(ci+d, g.bd(b)*0.5)
 		}
 	}
-	if v.has(T_EXPLOSIV) && rand.Float64() < 0.15 {
+	if v.has(T_EXPLOSIV) && g.rnd() < 0.15 {
 		g.explode(b.x, b.y, 1.8+g.mods.expl, g.bd(b), cRedL)
 	}
-	if v.has(T_GELADEN) && rand.Float64() < 0.2 {
+	if v.has(T_GELADEN) && g.rnd() < 0.2 {
 		for tries := 0; tries < 20; tries++ {
-			tx, ty := int(b.x)+rand.Intn(9)-4, int(b.y)+rand.Intn(9)-4
+			tx, ty := int(b.x)+g.rndN(9)-4, int(b.y)+g.rndN(9)-4
 			if w.in(tx, ty) && w.mat[w.idx(tx, ty)] != EMPTY && w.mat[w.idx(tx, ty)] != BEDROCK {
 				g.bolt(b.x, b.y, float64(tx)+0.5, float64(ty)+0.5)
 				g.damage(w.idx(tx, ty), g.bd(b)*1.5)
@@ -336,22 +335,22 @@ func (g *Game) traitHit(b *Ball, ci int) {
 			}
 		}
 	}
-	if v.has(T_SPALTEND) && rand.Float64() < 0.08 && len(g.balls) < g.maxBalls()*3 && b.gen < 3 {
+	if v.has(T_SPALTEND) && g.rnd() < 0.08 && len(g.balls) < g.maxBalls()*3 && b.gen < 3 {
 		c := *b
 		c.gen++
 		c.life = b.life * 0.6
 		c.tn = 0
-		c.vx, c.vy = rotate(b.vx, b.vy, 0.8*float64(1-2*rand.Intn(2)))
+		c.vx, c.vy = rotate(b.vx, b.vy, 0.8*float64(1-2*g.rndN(2)))
 		c.child = true
 		g.spawnQ = append(g.spawnQ, &c)
 	}
-	if v.has(T_VERDERBT) && rand.Float64() < 0.1 {
-		g.corrupt(ci + []int{1, -1, w.W, -w.W}[rand.Intn(4)])
+	if v.has(T_VERDERBT) && g.rnd() < 0.1 {
+		g.corrupt(ci + []int{1, -1, w.W, -w.W}[g.rndN(4)])
 	}
-	if v.has(T_VAMPIR) && rand.Float64() < 0.15 {
+	if v.has(T_VAMPIR) && g.rnd() < 0.15 {
 		b.life++
 	}
-	if v.has(T_INSTABIL) && rand.Float64() < 0.03 {
+	if v.has(T_INSTABIL) && g.rnd() < 0.03 {
 		b.dead = true
 		g.explode(b.x, b.y, 1.5, g.bd(b), cOrange)
 	}
@@ -373,8 +372,8 @@ func (g *Game) traitTick(b *Ball, dt float64) {
 			b.vx, b.vy = math.Cos(a)*sp, math.Sin(a)*sp
 		}
 	}
-	if v.has(T_WIRR) && rand.Float64() < dt*1.5 {
-		b.vx, b.vy = rotate(b.vx, b.vy, (rand.Float64()-0.5)*2)
+	if v.has(T_WIRR) && g.rnd() < dt*1.5 {
+		b.vx, b.vy = rotate(b.vx, b.vy, (g.rnd()-0.5)*2)
 	}
 	if v.has(T_SCHWER) {
 		b.vy += 25 * dt
@@ -488,8 +487,8 @@ func (g *Game) updateBall(b *Ball, dt float64) {
 			if b.t == B_GHOST && ci != b.lastCell {
 				b.lastCell = ci
 				g.damage(ci, g.bd(b))
-				if rand.Float64() < 0.5 {
-					g.damage(ci+[]int{1, -1, w.W, -w.W}[rand.Intn(4)], g.bd(b)*0.6)
+				if g.rnd() < 0.5 {
+					g.damage(ci+[]int{1, -1, w.W, -w.W}[g.rndN(4)], g.bd(b)*0.6)
 				}
 			}
 			if b.bossCD <= 0 {
@@ -592,12 +591,12 @@ func (g *Game) afterBounce(b *Ball, axis int) {
 	if newTypeOf[b.t] != nil {
 		g.newBounce(b, axis)
 	}
-	if rand.Float64() < 0.5 && len(g.parts) < 1400 {
+	if g.rnd() < 0.5 && len(g.parts) < 1400 {
 		g.burst(b.x, b.y, 2, cWhite, b.v.look.c1, 10, 20, 0.25, 2)
 	}
 	if b.t == B_DIR {
-		if rand.Float64() < 0.35 {
-			if rand.Intn(2) == 0 {
+		if g.rnd() < 0.35 {
+			if g.rndN(2) == 0 {
 				b.vx, b.vy = b.vy, -b.vx
 			} else {
 				b.vx, b.vy = -b.vy, b.vx
@@ -605,7 +604,7 @@ func (g *Game) afterBounce(b *Ball, axis int) {
 		}
 		return
 	}
-	b.vx, b.vy = rotate(b.vx, b.vy, (rand.Float64()-0.5)*0.18)
+	b.vx, b.vy = rotate(b.vx, b.vy, (g.rnd()-0.5)*0.18)
 }
 
 // returns true if the ball passes through (no bounce)
@@ -635,7 +634,7 @@ func (g *Game) ballHit(b *Ball, ci int) bool {
 		g.damage(ci, d)
 		b.life--
 		if w.mat[ci] == EMPTY {
-			if rand.Float64() < 0.5 {
+			if g.rnd() < 0.5 {
 				g.burst(b.x, b.y, 2, cYellow, cOrange, 12, 10, 0.25, 2)
 			}
 			return true
@@ -653,7 +652,7 @@ func (g *Game) ballHit(b *Ball, ci int) bool {
 	if b.t != B_SPLIT {
 		b.life--
 	}
-	playSoundV(sndHit, 0.7, 0.8+rand.Float64()*0.4)
+	playSoundV(sndHit, 0.7, 0.8+g.rnd()*0.4)
 	switch b.t {
 	case B_POISON:
 		g.addPoison(ci, 2+L*0.8)
@@ -694,49 +693,49 @@ func (g *Game) ballTick(b *Ball, dt float64) {
 	b.timer += dt
 	emit := func(n int, c, c2 uint32, vx, vy, spread, grav, life, size float64) {
 		for k := 0; k < n && len(g.parts) < 1500; k++ {
-			g.parts = append(g.parts, Part{b.x + (rand.Float64()-0.5)*0.8, b.y + (rand.Float64()-0.5)*0.8,
-				vx + (rand.Float64()-0.5)*spread, vy + (rand.Float64()-0.5)*spread, life, life, grav, size, c, c2})
+			g.parts = append(g.parts, Part{b.x + (g.rnd()-0.5)*0.8, b.y + (g.rnd()-0.5)*0.8,
+				vx + (g.rnd()-0.5)*spread, vy + (g.rnd()-0.5)*spread, life, life, grav, size, c, c2})
 		}
 	}
 	switch b.t {
 	case B_FIRE:
-		if rand.Float64() < 0.8 {
+		if g.rnd() < 0.8 {
 			emit(1, 0xffe060, cRedL, -b.vx*0.1, -6, 4, -10, 0.4, 3)
 		}
 		if b.timer > 0.25 {
 			b.timer = 0
 			ix, iy := int(b.x), int(b.y)
 			for _, d := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
-				if w.in(ix+d[0], iy+d[1]) && rand.Float64() < 0.3 {
+				if w.in(ix+d[0], iy+d[1]) && g.rnd() < 0.3 {
 					g.ignite(w.idx(ix+d[0], iy+d[1]), 1.5+L*0.5)
 				}
 			}
 		}
 	case B_POISON:
-		if rand.Float64() < 0.3 {
+		if g.rnd() < 0.3 {
 			emit(1, 0xb0ff70, 0x2f6a25, 0, -3, 3, -4, 0.7, 2)
 		}
 	case B_FROST:
-		if rand.Float64() < 0.4 {
+		if g.rnd() < 0.4 {
 			emit(1, cWhite, 0x9fe4ff, 0, 2, 4, 6, 0.6, 2)
 		}
 	case B_GHOST:
-		if rand.Float64() < 0.3 {
+		if g.rnd() < 0.3 {
 			emit(1, 0xd0d0f0, 0x404060, 0, 0, 1, 0, 0.5, 2)
 		}
 	case B_PRISM:
-		if rand.Float64() < 0.3 {
-			emit(1, ballColor(B_PRISM, g.time+rand.Float64()), cWhite, 0, 0, 6, 0, 0.3, 2)
+		if g.rnd() < 0.3 {
+			emit(1, ballColor(B_PRISM, g.time+g.rnd()), cWhite, 0, 0, 6, 0, 0.3, 2)
 		}
 	case B_LIGHT:
-		if rand.Float64() < 0.4 {
+		if g.rnd() < 0.4 {
 			emit(1, cWhite, cYellow, 0, 0, 14, 0, 0.15, 2)
 		}
 		iv := 0.6 - 0.05*L
 		if b.timer >= iv {
 			b.timer = 0
 			r := 4 + L
-			if bo, ok := g.nearestBody(b.x, b.y, r); ok && rand.Float64() < 0.5 {
+			if bo, ok := g.nearestBody(b.x, b.y, r); ok && g.rnd() < 0.5 {
 				a := math.Atan2(bo.y-b.y, bo.x-b.x)
 				g.bolt(b.x, b.y, bo.x-math.Cos(a)*bo.r, bo.y-math.Sin(a)*bo.r)
 				g.hitPart(bo.part, g.bd(b)*2)
@@ -751,8 +750,8 @@ func (g *Game) ballTick(b *Ball, dt float64) {
 				for c := 0; c < chain; c++ {
 					found := false
 					for tries := 0; tries < 30; tries++ {
-						a := rand.Float64() * math.Pi * 2
-						dd := 1 + rand.Float64()*r
+						a := g.rnd() * math.Pi * 2
+						dd := 1 + g.rnd()*r
 						tx, ty := int(fx+math.Cos(a)*dd), int(fy+math.Sin(a)*dd)
 						if !w.in(tx, ty) {
 							continue
@@ -825,7 +824,7 @@ func (g *Game) ballTick(b *Ball, dt float64) {
 		r := 1.6 + 0.45*L
 		if len(g.parts) < 1500 {
 			for k := 0; k < 2; k++ {
-				a := rand.Float64() * 6.283
+				a := g.rnd() * 6.283
 				rr := r * 2.2
 				px, py := b.x+math.Cos(a)*rr, b.y+math.Sin(a)*rr
 				// spiral inwards
@@ -857,16 +856,16 @@ func (g *Game) bolt(x0, y0, x1, y1 float64) {
 		pts := []float64{ax, ay}
 		for i := 1; i < n; i++ {
 			t := float64(i) / float64(n)
-			pts = append(pts, ax+(bx-ax)*t+(rand.Float64()-0.5)*jit, ay+(by-ay)*t+(rand.Float64()-0.5)*jit)
+			pts = append(pts, ax+(bx-ax)*t+(g.rnd()-0.5)*jit, ay+(by-ay)*t+(g.rnd()-0.5)*jit)
 		}
 		return append(pts, bx, by)
 	}
 	main := mk(x0, y0, x1, y1, 6, 1.6)
-	playSoundV(sndZap, 0.6, 0.9+rand.Float64()*0.3)
+	playSoundV(sndZap, 0.6, 0.9+g.rnd()*0.3)
 	g.lines = append(g.lines, LineFx{pts: main, c: cYellow, c2: cWhite, w: 2, life: 0.16, max: 0.16})
 	if len(main) > 6 {
 		mx, my := main[4], main[5]
-		a := math.Atan2(y1-y0, x1-x0) + (rand.Float64()-0.5)*2
+		a := math.Atan2(y1-y0, x1-x0) + (g.rnd()-0.5)*2
 		g.lines = append(g.lines, LineFx{pts: mk(mx, my, mx+math.Cos(a)*2.5, my+math.Sin(a)*2.5, 3, 0.8), c: cYellow, c2: cWhite, w: 1, life: 0.12, max: 0.12})
 	}
 }

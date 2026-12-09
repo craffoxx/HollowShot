@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"math"
-	"math/rand"
 )
 
 // Boss fights in the spirit of classic action-sandbox bosses: an arrival
@@ -142,7 +141,7 @@ func (g *Game) pickBoss(level int) int {
 		}
 		cand = pool
 	}
-	k := cand[rand.Intn(len(cand))]
+	k := cand[g.rndN(len(cand))]
 	g.bossSeen[k] = true
 	return k
 }
@@ -186,10 +185,10 @@ func (g *Game) spawnBoss() {
 	if g.floor >= 11 && !d.ult && g.tut == nil {
 		pool := []int{AB_FAN, AB_RING, AB_SPIRAL, AB_RAIN, AB_METEOR, AB_LASER, AB_HOMING, AB_MINES, AB_CROSS, AB_BOUNCE, AB_FIRE, AB_WALLS}
 		for tries := 0; tries < 20; tries++ {
-			a := pool[rand.Intn(len(pool))]
+			a := pool[g.rndN(len(pool))]
 			if !containsInt(b.abil, a) {
 				b.abil = append(b.abil, a)
-				b.variant = variantNames[rand.Intn(len(variantNames))]
+				b.variant = variantNames[g.rndN(len(variantNames))]
 				b.hp *= 1.1
 				b.max = b.hp
 				break
@@ -293,14 +292,14 @@ func (g *Game) hitPart(part int, amt float64) {
 		return
 	}
 	if b.shieldT > 0 {
-		if rand.Float64() < 0.3 {
+		if g.rnd() < 0.3 {
 			g.burst(b.x, b.y, 2, cWhite, bossDefs[b.kind].col2, 10, 0, 0.3, 2)
 		}
 		return
 	}
 	if b.mirrorT > 0 && b.mirrorCD <= 0 {
 		b.mirrorCD = 0.18
-		g.shootP(b.x, b.y, math.Atan2(g.ly-b.y, g.lx-b.x)+(rand.Float64()-0.5)*0.3, 12, 0)
+		g.shootP(b.x, b.y, math.Atan2(g.ly-b.y, g.lx-b.x)+(g.rnd()-0.5)*0.3, 12, 0)
 	}
 	d := bossDefs[b.kind]
 	switch b.arch {
@@ -462,7 +461,7 @@ func (g *Game) fillRock(x, y, r float64, keepL float64) int {
 				}
 			}
 			m := uint8(STONE)
-			if rand.Float64() < 0.25 {
+			if g.rnd() < 0.25 {
 				m = HARD
 			}
 			w.mat[i] = m
@@ -490,7 +489,7 @@ func (g *Game) shootP(x, y, a, s float64, kind int) *Proj {
 	if b := g.boss; b != nil && b.ult && b.tier < 4 {
 		keep -= 0.15 // the first ultimate bosses already fire a lot of patterns
 	}
-	if keep < 1 && rand.Float64() > keep {
+	if keep < 1 && g.rnd() > keep {
 		return &Proj{}
 	}
 	s *= g.bossSpd()
@@ -591,7 +590,7 @@ func (g *Game) updateBoss(dt float64) {
 	}
 	if b.intro > 0 {
 		b.intro -= dt
-		if rand.Float64() < 0.6 {
+		if g.rnd() < 0.6 {
 			g.burst(b.x, b.y, 2, cWhite, d.col2, 18, 0, 0.5, 3)
 		}
 		return
@@ -607,8 +606,8 @@ func (g *Game) updateBoss(dt float64) {
 	if b.healT > 0 {
 		b.healT -= dt
 		b.hp = math.Min(b.max, b.hp+b.max*0.025*dt)
-		if rand.Float64() < 0.5 {
-			g.burst(b.x+(rand.Float64()-0.5)*b.r*2, b.y+b.r*0.5, 1, cGreen, 0x9aff9a, 4, -8, 0.6, 3)
+		if g.rnd() < 0.5 {
+			g.burst(b.x+(g.rnd()-0.5)*b.r*2, b.y+b.r*0.5, 1, cGreen, 0x9aff9a, 4, -8, 0.6, 3)
 		}
 	}
 	if b.hp <= 0 {
@@ -757,14 +756,14 @@ func (g *Game) updateBoss(dt float64) {
 
 func (g *Game) spawnMinions(b *Boss, n int, shoot bool) {
 	for k := 0; k < n && len(b.mins) < 12; k++ {
-		a := rand.Float64() * 6.283
+		a := g.rnd() * 6.283
 		hp := 18 * (1 + 0.5*float64(b.tier))
 		r := 1.3
 		if shoot {
 			hp *= 0.7
 			r = 1.6
 		}
-		b.mins = append(b.mins, Minion{x: b.x + math.Cos(a)*b.r, y: b.y + math.Sin(a)*b.r, vx: rand.Float64() * 6, hp: hp, r: r, shoot: shoot, st: rand.Float64() * 2})
+		b.mins = append(b.mins, Minion{x: b.x + math.Cos(a)*b.r, y: b.y + math.Sin(a)*b.r, vx: g.rnd() * 6, hp: hp, r: r, shoot: shoot, st: g.rnd() * 2})
 	}
 }
 
@@ -784,8 +783,8 @@ func (g *Game) updateAbilities(b *Boss, dt, sm float64) {
 	}
 	if b.holeT > 0 {
 		b.holeT -= dt
-		if rand.Float64() < 0.8 {
-			a := rand.Float64() * 6.283
+		if g.rnd() < 0.8 {
+			a := g.rnd() * 6.283
 			g.parts = append(g.parts, Part{b.holeX + math.Cos(a)*7, b.holeY + math.Sin(a)*7, -math.Cos(a) * 9, -math.Sin(a) * 9, 0.7, 0.7, 0, 2, d.col2, cBlack})
 		}
 	}
@@ -834,7 +833,7 @@ func (g *Game) updateAbilities(b *Boss, dt, sm float64) {
 			b.y += b.vy * dt
 			b.x, b.y = g.clampToWorld(b.x, b.y, b.r+1)
 			g.carve(b.x, b.y, b.r)
-			if rand.Float64() < 0.8 {
+			if g.rnd() < 0.8 {
 				g.burst(b.x, b.y, 2, d.col2, d.col, 10, 0, 0.4, 3)
 			}
 			if b.dashT <= 0 {
@@ -887,13 +886,13 @@ func (g *Game) updateAbilities(b *Boss, dt, sm float64) {
 	var a int
 	switch {
 	case len(ults) > 0 && b.ulT <= 0:
-		a = ults[rand.Intn(len(ults))]
+		a = ults[g.rndN(len(ults))]
 		b.ulT = 15 - 3*float64(b.phase)
 		if b.ult {
 			b.ulT = math.Max(9, 15-1.5*float64(b.tier)) - 2*float64(b.phase)
 		}
 	case len(normal) > 0:
-		a = normal[rand.Intn(len(normal))]
+		a = normal[g.rndN(len(normal))]
 	default:
 		return
 	}
@@ -932,16 +931,16 @@ func (g *Game) execAbility(b *Boss, a int) {
 		b.chanSpiral = 2.6
 	case AB_RAIN:
 		for k := 0; k < 8+4*ph; k++ {
-			x := g.lx + (rand.Float64()-0.5)*22
-			p := g.shootP(x, g.ly-18-rand.Float64()*6, math.Pi/2+(rand.Float64()-0.5)*0.2, 11, 0)
+			x := g.lx + (g.rnd()-0.5)*22
+			p := g.shootP(x, g.ly-18-g.rnd()*6, math.Pi/2+(g.rnd()-0.5)*0.2, 11, 0)
 			p.life = 4
 		}
 	case AB_METEOR:
 		for k := 0; k < 3+ph; k++ {
 			ox, oy := 0.0, 0.0
 			if k > 0 {
-				an := rand.Float64() * 6.283
-				ox, oy = math.Cos(an)*(4+rand.Float64()*6), math.Sin(an)*(4+rand.Float64()*6)
+				an := g.rnd() * 6.283
+				ox, oy = math.Cos(an)*(4+g.rnd()*6), math.Sin(an)*(4+g.rnd()*6)
 			}
 			g.spawnHazard(g.lx+ox, g.ly+oy, 3.3, 1.2)
 		}
@@ -991,14 +990,14 @@ func (g *Game) execAbility(b *Boss, a int) {
 		}
 	case AB_MINES:
 		for k := 0; k < 6+2*ph; k++ {
-			an := rand.Float64() * 6.283
-			r := 3 + rand.Float64()*12
-			g.spawnHazard(g.lx+math.Cos(an)*r, g.ly+math.Sin(an)*r, 2.6, 2.6+rand.Float64()*0.8)
+			an := g.rnd() * 6.283
+			r := 3 + g.rnd()*12
+			g.spawnHazard(g.lx+math.Cos(an)*r, g.ly+math.Sin(an)*r, 2.6, 2.6+g.rnd()*0.8)
 		}
 	case AB_CORRUPT:
 		w := g.w
 		for k := 0; k < 50+20*ph; k++ {
-			an, r := rand.Float64()*6.283, 5+rand.Float64()*9 // never right on top of the player
+			an, r := g.rnd()*6.283, 5+g.rnd()*9 // never right on top of the player
 			x, y := int(g.lx+math.Cos(an)*r), int(g.ly+math.Sin(an)*r)
 			if w.in(x, y) {
 				g.corrupt(w.idx(x, y))
@@ -1013,7 +1012,7 @@ func (g *Game) execAbility(b *Boss, a int) {
 		}
 		w := g.w
 		for k := 0; k < 30; k++ {
-			an, r := rand.Float64()*6.283, 2+rand.Float64()*8
+			an, r := g.rnd()*6.283, 2+g.rnd()*8
 			x, y := int(g.lx+math.Cos(an)*r), int(g.ly+math.Sin(an)*r)
 			if w.in(x, y) {
 				g.ignite(w.idx(x, y), 4)
@@ -1028,7 +1027,7 @@ func (g *Game) execAbility(b *Boss, a int) {
 		}
 		b.resetHop()
 		g.burst(b.x, b.y, 30, cWhite, bossDefs[b.kind].col2, 22, 0, 0.6, 3)
-		an := rand.Float64() * 6.283
+		an := g.rnd() * 6.283
 		b.x, b.y = g.clampToWorld(g.lx+math.Cos(an)*17, g.ly+math.Sin(an)*13, b.r+3)
 		g.carve(b.x, b.y, b.r)
 		g.ringFx(b.x, b.y, b.r+3, bossDefs[b.kind].col2, 1)
@@ -1050,7 +1049,7 @@ func (g *Game) execAbility(b *Boss, a int) {
 		b.darkT = 5.5
 	case AB_WALLS:
 		for k := 0; k < 2+ph; k++ {
-			an := rand.Float64() * 6.283
+			an := g.rnd() * 6.283
 			cx, cy := g.lx+math.Cos(an)*7, g.ly+math.Sin(an)*7
 			pa := an + math.Pi/2
 			for t := -6.0; t <= 6; t += 0.7 {
@@ -1091,16 +1090,16 @@ func (g *Game) execAbility(b *Boss, a int) {
 		b.holeT, b.holeX, b.holeY = 5, tx, ty
 	case U_STARFALL:
 		for k := 0; k < 22+4*ph; k++ {
-			x := g.lx + (rand.Float64()-0.5)*60
-			y := g.ly + (rand.Float64()-0.5)*40
-			g.spawnHazard(x, y, 3, 0.8+rand.Float64()*2.8)
+			x := g.lx + (g.rnd()-0.5)*60
+			y := g.ly + (g.rnd()-0.5)*40
+			g.spawnHazard(x, y, 3, 0.8+g.rnd()*2.8)
 		}
 		for k := 0; k < 4; k++ {
 			g.spawnHazard(g.lx, g.ly, 3, 1+float64(k)*0.8)
 		}
 	case U_PRISON:
 		for k, rr := range []float64{10, 6} {
-			gap := rand.Float64() * 6.283
+			gap := g.rnd() * 6.283
 			n := int(2 * math.Pi * rr / 2.4)
 			for i := 0; i < n; i++ {
 				an := float64(i) * 6.283 / float64(n)
@@ -1114,7 +1113,7 @@ func (g *Game) execAbility(b *Boss, a int) {
 	case U_FLOOD:
 		w := g.w
 		for k := 0; k < 260; k++ {
-			an, r := rand.Float64()*6.283, 6+rand.Float64()*20
+			an, r := g.rnd()*6.283, 6+g.rnd()*20
 			x, y := int(g.lx+math.Cos(an)*r), int(g.ly+math.Sin(an)*r)
 			if w.in(x, y) {
 				g.corrupt(w.idx(x, y))
@@ -1126,7 +1125,7 @@ func (g *Game) execAbility(b *Boss, a int) {
 			if len(b.mins) >= 12 {
 				break
 			}
-			an := rand.Float64() * 6.283
+			an := g.rnd() * 6.283
 			b.mins = append(b.mins, Minion{x: b.x + math.Cos(an)*b.r, y: b.y + math.Sin(an)*b.r, hp: b.max * 0.06, r: b.r * 0.5, shoot: true})
 		}
 	case U_TIME:
@@ -1191,7 +1190,7 @@ func (g *Game) bossBeast(b *Boss, dt, aim, sm float64) {
 		for k := -1; k <= 1; k++ {
 			g.shootP(b.x, b.y, aim+float64(k)*0.3, 11, 0)
 		}
-		if b.phase == 1 && rand.Float64() < 0.35 && b.castA < 0 {
+		if b.phase == 1 && g.rnd() < 0.35 && b.castA < 0 {
 			b.dashN, b.dashT, b.dashing = 1, 0.45, false
 		}
 	}
@@ -1247,8 +1246,8 @@ func (g *Game) bossWorm(b *Boss, dt, sm float64) {
 	if b.sigT > iv {
 		b.sigT = 0
 		for k := 0; k < 2+b.phase*2; k++ {
-			s := b.segs[rand.Intn(len(b.segs))]
-			g.shootP(s.x, s.y, math.Atan2(g.ly-s.y, g.lx-s.x)+(rand.Float64()-0.5)*0.3, 14, 0)
+			s := b.segs[g.rndN(len(b.segs))]
+			g.shootP(s.x, s.y, math.Atan2(g.ly-s.y, g.lx-s.x)+(g.rnd()-0.5)*0.3, 14, 0)
 		}
 	}
 }
@@ -1365,7 +1364,7 @@ func (g *Game) bossSlime(b *Boss, dt, aim, sm float64) {
 		if b.st > wait/sm {
 			b.mode, b.st = 1, 0
 			b.vx, b.vy = b.x, b.y
-			tx, ty := g.lx+(rand.Float64()-0.5)*6, g.ly-2
+			tx, ty := g.lx+(g.rnd()-0.5)*6, g.ly-2
 			b.tx, b.ty = g.clampToWorld(tx, ty, b.r+1)
 		}
 	case 1: // hop (parabolic arc, drawn with height)
@@ -1385,7 +1384,7 @@ func (g *Game) bossSlime(b *Boss, dt, aim, sm float64) {
 			for k := 0; k < n; k++ {
 				g.shootP(b.x, b.y, float64(k)*6.283/float64(n), 8, 0)
 			}
-			if b.phase == 1 && rand.Float64() < 0.5 {
+			if b.phase == 1 && g.rnd() < 0.5 {
 				g.spawnMinions(b, 2, false)
 			}
 		}
@@ -1423,7 +1422,7 @@ func (g *Game) bossTwins(b *Boss, dt, aim, sm float64) {
 			for k := -1; k <= 1; k++ {
 				g.shootP(p.x, p.y, pa+float64(k)*0.12, 17, 0)
 			}
-			if b.phase == 1 && rand.Float64() < 0.5 {
+			if b.phase == 1 && g.rnd() < 0.5 {
 				p.mode, p.tx, p.ty = 1, g.lx, g.ly
 			}
 		}
@@ -1445,9 +1444,9 @@ func (g *Game) bossPlant(b *Boss, dt, aim, sm float64) {
 		h.st += dt * sm
 		if h.mode == 0 && h.st > 1.6+float64(i)*0.3 {
 			h.st = 0
-			an := rand.Float64() * 6.283
-			r := 6 + rand.Float64()*10
-			if b.phase == 1 && rand.Float64() < 0.4 {
+			an := g.rnd() * 6.283
+			r := 6 + g.rnd()*10
+			if b.phase == 1 && g.rnd() < 0.4 {
 				r = 1
 			}
 			h.tx, h.ty = g.clampToWorld(g.lx+math.Cos(an)*r, g.ly+math.Sin(an)*r, 2)
@@ -1578,7 +1577,7 @@ func (g *Game) updateProjs(dt float64) {
 				}
 			}
 		}
-		if alive && len(g.parts) < 1200 && rand.Float64() < 0.4 {
+		if alive && len(g.parts) < 1200 && g.rnd() < 0.4 {
 			g.parts = append(g.parts, Part{p.x, p.y, 0, 0, 0.3, 0.3, 0, 2, p.c1, p.c2})
 		}
 		if alive && len(out) < 600 {

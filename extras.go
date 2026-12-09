@@ -52,7 +52,7 @@ func (g *Game) addFloat(x, y float64, txt string, col uint32, big bool) {
 	if len(g.floats) > 40 {
 		return
 	}
-	g.floats = append(g.floats, floatText{x + (rand.Float64()-0.5)*0.8, y, 0, txt, col, big})
+	g.floats = append(g.floats, floatText{x + (g.rnd()-0.5)*0.8, y, 0, txt, col, big})
 }
 
 func (g *Game) updateFeel(dt float64) {
@@ -147,13 +147,13 @@ func (g *Game) placeTraps() {
 	w := g.w
 	n := minI(1+g.floor/4, 7)
 	for tries := 0; tries < 3000 && len(g.traps) < n; tries++ {
-		x, y := 3+rand.Intn(w.W-6), 3+rand.Intn(w.H-6)
+		x, y := 3+g.rndN(w.W-6), 3+g.rndN(w.H-6)
 		m := w.mat[w.idx(x, y)]
 		if m == EMPTY || m == BEDROCK || mats[m].special || math.Hypot(float64(x)-g.lx, float64(y)-g.ly) < 25 {
 			continue
 		}
 		dirs := [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
-		d := dirs[rand.Intn(4)]
+		d := dirs[g.rndN(4)]
 		// needs a corridor of at least 6 free cells in front
 		ok := true
 		for k := 1; k <= 6; k++ {
@@ -163,7 +163,7 @@ func (g *Game) placeTraps() {
 			}
 		}
 		if ok {
-			g.traps = append(g.traps, Trap{x, y, d[0], d[1], rand.Float64() * 2})
+			g.traps = append(g.traps, Trap{x, y, d[0], d[1], g.rnd() * 2})
 		}
 	}
 }
@@ -214,7 +214,7 @@ func (g *Game) eliteRoll() bool {
 	if g.floor < 4 {
 		return false
 	}
-	return rand.Float64() < math.Min(0.4, 0.12+0.015*float64(g.floor))
+	return g.rnd() < math.Min(0.4, 0.12+0.015*float64(g.floor))
 }
 
 // depthCurse: stacks every 10 stages beyond 20 in endless mode
@@ -320,13 +320,13 @@ func (g *Game) demoTick(dt float64) bool {
 	ds.t += dt
 	switch d.st {
 	case ST_DOORS:
-		d.pickDoor(rand.Intn(len(d.doors)))
+		d.pickDoor(g.rndN(len(d.doors)))
 		ds.bot = &simBot{}
 	case ST_REWARD:
-		if d.skippable() && rand.Float64() < 0.2 {
+		if d.skippable() && g.rnd() < 0.2 {
 			d.skipCards()
 		} else {
-			d.pickCard(rand.Intn(len(d.cards)))
+			d.pickCard(g.rndN(len(d.cards)))
 		}
 	case ST_SWAP:
 		d.doSwap(-1)
