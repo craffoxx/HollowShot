@@ -188,7 +188,7 @@ var artIcons = [NICON][]string{
 	IC_MIRROR:    {"..KKKKKK..", ".K111111K.", "K1333331K.", "K13WW331K.", "K1333331K.", ".K111111K.", "..KKG1KK..", "....K1K...", "....K2K...", "....KKK..."},
 	IC_TOOTH:     {".KKKKKKK..", "K3333331K.", "K3W33331K.", "K3333311K.", ".K33331K..", ".K3311K...", ".K311K....", "..K11K....", "..K1K.....", "...KK....."},
 	IC_RUNESTONE: {"..KKKKKK..", ".K222222K.", "K22GGG222K", "K22G2G222K", "K222G2222K", "K22G2G222K", "K22GGG222K", "K22222222K", ".K222222K.", "..KKKKKK.."},
-	IC_FEATHER:   {"........KK", ".......K3K", "......K31K", ".....K31K.", "....K31K..", "...K31K...", "..K31K....", ".K21K.....", ".KGK......", "K.K......."},
+	IC_FEATHER:   {"......KKK.", ".....K331K", "....K3311K", "...K3311K.", "..K3311K..", ".K3111K...", ".K311K....", "K2GKK.....", "KGK.......", "KK........"},
 	IC_COIN:      {"..KKKKKK..", ".K111111K.", "K11333311K", "K13G11311K", "K13GG1311K", "K13G11311K", "K11333311K", "K21111112K", ".K222222K.", "..KKKKKK.."},
 	IC_LANTERN:   {"....KK....", "...K..K...", "..KKKKKK..", "..K1111K..", ".K1GWGG1K.", ".K1GGWG1K.", ".K1GGGG1K.", "..K1111K..", "..KKKKKK..", ".........."},
 	IC_CHAIN:     {".KKK......", "K1.1K.....", "K1.1KKK...", ".KKK1.1K..", "...K1.1KKK", "...KKKK1.1", "......K1.1", "......KKKK", "......KG..", ".......K.."},
@@ -197,7 +197,7 @@ var artIcons = [NICON][]string{
 	IC_EYE:       {"..........", "...KKKK...", ".KK1111KK.", "K11WGGW11K", "K1WGKKGW1K", "K1WGKKGW1K", "K11WGGW11K", ".KK1111KK.", "...KKKK...", ".........."},
 	IC_HEART:     {".KK...KK..", "K11K.K11K.", "K131K1111K", "K13111111K", "K11111111K", ".K111111K.", "..K1111K..", "...K11K...", "....KK....", ".........."},
 	IC_BOOK:      {".KKKKKKKK.", "K111111W1K", "K1GGGG1W1K", "K1G11G1W1K", "K1GGGG1W1K", "K111111W1K", "K111111W1K", "K222222W2K", ".KKKKKKKK.", ".........."},
-	IC_HORN:      {"........KK", ".......K3K", "......K31K", ".....K311K", "..KKK3111K", ".K33311G1K", "K311111GK.", "K2111KKK..", ".K22K.....", "..KK......"},
+	IC_HORN:      {"..........", "KK........", "K3K.......", "K31K......", ".K31KK..KK", ".K311KKK1K", "..K311111K", "...K2111GK", "....KK2GGK", "......KKKK"},
 	IC_SCEPTER:   {"...KKKK...", "..KGWGGK..", "..KGGGGK..", "...KKKK...", "....K1K...", "....K1K...", "....K1K...", "....K2K...", "....K2K...", "....KKK..."},
 	IC_POTION:    {"....KK....", "...K33K...", "...KMMK...", "..K1111K..", ".K131111K.", "K11111111K", "K1G1111G1K", "K11111111K", ".K222222K.", "..KKKKKK.."},
 	IC_MUSHROOM:  {"..KKKKKK..", ".K11W111K.", "K1W111W11K", "K11111111K", "KKKKKKKKKK", "...KWWK...", "...KW3K...", "...KW3K...", "..KKKKKK..", ".........."},
@@ -213,81 +213,169 @@ func drawArtIcon(cx, cy, s int, a *Artifact) {
 	if a == nil {
 		return
 	}
-	ic := artIcons[a.icon%NICON]
 	c1 := a.c1
 	pal := map[byte]uint32{'K': cBlack, '1': c1, '2': shade(c1, -50), '3': mix(c1, cWhite, 0.45), 'G': a.c2, 'W': cWhite, 'M': 0x8a5a2e}
 	t := artT + float64(a.id%17)*0.37 // every artifact moves a little out of step
-	rc := rarInfo[a.rarity].col
-	R := float64(5*s) + 2
-
-	// socket like a ball: glow, outline, shaded body, rim light, moving highlight
-	fcx, fcy := float64(cx), float64(cy)
-	if a.rarity >= RAR_EPIC {
-		blendCircle(fcx, fcy, R+2+math.Sin(t*3)*0.8, rc, 0.25)
+	// big icons are smoothed with Scale2x / Scale3x: round edges and clean
+	// diagonals instead of chunky blocks, drawn with one screen pixel per cell
+	k := 1
+	if s >= 3 {
+		k = 3
+	} else if s == 2 {
+		k = 2
 	}
-	body := mix(scaleC(c1, 0.32), 0x10101a, 0.3)
-	fillCircle(fcx, fcy, R+1, cBlack)
-	fillCircle(fcx, fcy, R, mix(body, rc, 0.35))
-	fillCircle(fcx, fcy, R-math.Max(1, R*0.12), scaleC(body, 0.7))
-	fillCircle(fcx-R*0.12, fcy-R*0.12, R*0.72, body)
-	if R >= 6 {
-		for an := 3.6; an < 4.9; an += 0.1 {
-			fillRect(int(fcx+math.Cos(an)*(R-1)), int(fcy+math.Sin(an)*(R-1)), 1, 1, mix(rc, cWhite, 0.4))
-		}
+	ic := artIconScaled(a.icon%NICON, k)
+	n := len(ic)
+	ps := 1
+	if k == 1 {
+		ps = s
 	}
-
-	// the item floats gently above the socket
-	bob := 0
+	size := n * ps
+	x0, y0 := cx-size/2, cy-size/2
 	if s >= 2 {
-		bob = int(math.Round(math.Sin(t*2.2) * 0.8))
+		y0 += int(math.Round(math.Sin(t*2.2) * 0.8)) // floats gently
 	}
-	x0, y0 := cx-5*s, cy-5*s+bob
-	solid := func(x, y int) bool {
-		return y >= 0 && y < len(ic) && x >= 0 && x < len(ic[y]) && x < 10 && ic[y][x] != '.' && ic[y][x] != 'K'
+	if a.rarity >= RAR_EPIC && s >= 2 {
+		blendCircle(float64(cx), float64(cy), float64(size)*0.55+math.Sin(t*3), rarInfo[a.rarity].col, 0.18)
 	}
-	// soft shadow under the item
-	for y, row := range ic {
-		for x := 0; x < len(row) && x < 10; x++ {
-			if row[x] != '.' {
-				blendRect(x0+x*s+maxi(1, s/2), y0+y*s+maxi(1, s/2)-bob, s, s, cBlack, 0.35)
+	at := func(x, y int) byte {
+		if y < 0 || y >= n || x < 0 || x >= len(ic[y]) {
+			return '.'
+		}
+		return ic[y][x]
+	}
+	fill := func(ch byte) bool { return ch != '.' && ch != 'K' }
+	// soft drop shadow
+	if s >= 2 {
+		for y := 0; y < n; y++ {
+			for x := 0; x < len(ic[y]); x++ {
+				if ic[y][x] != '.' && at(x-1, y-1) == '.' {
+					blendRect(x0+(x+1)*ps, y0+(y+1)*ps, ps, ps, cBlack, 0.4)
+				}
 			}
 		}
 	}
-	sweep := math.Mod(t*0.7, 2.2)*16 - 4
-	for y, row := range ic {
-		for x := 0; x < len(row) && x < 10; x++ {
-			ch := row[x]
+	sweep := (math.Mod(t*0.7, 2.2)*1.6 - 0.2) * float64(n)
+	for y := 0; y < n; y++ {
+		for x := 0; x < len(ic[y]); x++ {
+			ch := ic[y][x]
 			if ch == '.' {
 				continue
 			}
 			c := pal[ch]
-			if ch != 'K' {
-				// bevel: lit from the top left, shaded to the bottom right
-				if !solid(x-1, y) || !solid(x, y-1) {
-					c = mix(c, cWhite, 0.28)
-				} else if !solid(x+1, y) || !solid(x, y+1) {
-					c = mix(c, cBlack, 0.25)
+			if ch == 'K' {
+				// the outline takes a dark tint of the item, softer than pure black
+				c = mix(cBlack, c1, 0.18)
+			} else {
+				// light from the top left: bright rim, dark rim, gentle gradient
+				switch {
+				case !fill(at(x-1, y)) || !fill(at(x, y-1)):
+					c = mix(c, cWhite, 0.3)
+				case !fill(at(x+1, y)) || !fill(at(x, y+1)):
+					c = mix(c, cBlack, 0.3)
 				}
-				c = mix(c, cBlack, math.Max(0, float64(x+y)-11)*0.035)
-				if d := math.Abs(float64(x+y) - sweep); d < 1.2 && s >= 2 {
-					c = mix(c, cWhite, 0.55*(1.2-d))
+				c = mix(c, cBlack, math.Max(0, float64(x+y)/float64(2*n)-0.45)*0.5)
+				if d := math.Abs(float64(x+y) - sweep); d < float64(k) && s >= 2 {
+					c = mix(c, cWhite, 0.5*(1-d/float64(k)))
 				}
 			}
-			fillRect(x0+x*s, y0+y*s, s, s, c)
+			fillRect(x0+x*ps, y0+y*ps, ps, ps, c)
 		}
 	}
-	// legendary artifacts sparkle
-	if a.rarity >= RAR_LEGEND && s >= 2 {
-		k := int(t * 2.5)
-		if int(t*10)%10 < 4 {
-			sx, sy := x0+((k*7)%10)*s, y0+((k*3)%10)*s
-			fillRect(sx, sy-s/2, 1, s+1, cWhite)
-			fillRect(sx-s/2, sy, s+1, 1, cWhite)
-		}
+	if a.rarity >= RAR_LEGEND && s >= 2 && int(t*10)%10 < 4 {
+		q := int(t * 2.5)
+		sx, sy := x0+((q*7)%n)*ps, y0+((q*3)%n)*ps
+		fillRect(sx, sy-1, 1, 3, cWhite)
+		fillRect(sx-1, sy, 3, 1, cWhite)
 	}
 	if a.pur > 0 { // purified by the Paria ball: little red eye mark
-		fillRect(x0+9*s-1, y0, 3, 3, cRedL)
+		fillRect(x0+size-3, y0, 3, 3, cRedL)
 	}
+}
+
+var artScaled = map[int][]string{}
+
+// artIconScaled: icon smoothed with Scale2x (k=2) or Scale3x (k=3)
+func artIconScaled(icon, k int) []string {
+	if k == 1 {
+		return artIcons[icon]
+	}
+	if r, ok := artScaled[icon*4+k]; ok {
+		return r
+	}
+	src := artIcons[icon]
+	at := func(x, y int) byte {
+		if y < 0 || y >= len(src) || x < 0 || x >= len(src[y]) || x >= 10 {
+			return '.'
+		}
+		return src[y][x]
+	}
+	out := make([][]byte, 10*k)
+	for i := range out {
+		out[i] = make([]byte, 10*k)
+	}
+	for y := 0; y < 10; y++ {
+		for x := 0; x < 10; x++ {
+			A, B, C := at(x-1, y-1), at(x, y-1), at(x+1, y-1)
+			D, E, F := at(x-1, y), at(x, y), at(x+1, y)
+			G, H, I := at(x-1, y+1), at(x, y+1), at(x+1, y+1)
+			var e []byte
+			if k == 2 {
+				e = []byte{E, E, E, E}
+				if B != H && D != F {
+					if D == B {
+						e[0] = D
+					}
+					if B == F {
+						e[1] = F
+					}
+					if D == H {
+						e[2] = D
+					}
+					if H == F {
+						e[3] = F
+					}
+				}
+			} else {
+				e = []byte{E, E, E, E, E, E, E, E, E}
+				if B != H && D != F {
+					if D == B {
+						e[0] = D
+					}
+					if (D == B && E != C) || (B == F && E != A) {
+						e[1] = B
+					}
+					if B == F {
+						e[2] = F
+					}
+					if (D == B && E != G) || (D == H && E != A) {
+						e[3] = D
+					}
+					if (B == F && E != I) || (H == F && E != C) {
+						e[5] = F
+					}
+					if D == H {
+						e[6] = D
+					}
+					if (D == H && E != I) || (H == F && E != G) {
+						e[7] = H
+					}
+					if H == F {
+						e[8] = F
+					}
+				}
+			}
+			for j, ch := range e {
+				out[y*k+j/k][x*k+j%k] = ch
+			}
+		}
+	}
+	r := make([]string, len(out))
+	for i := range out {
+		r[i] = string(out[i])
+	}
+	artScaled[icon*4+k] = r
+	return r
 }
 
 // drawMotif: base pattern of the hand-made ball types (one per type)

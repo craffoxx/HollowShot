@@ -8,6 +8,11 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.24.3-beta", []string{
+		"Artefakte ohne runde Fassung: Die Symbole selbst sind neu",
+		"  gezeichnet - glatte Kanten statt Klötzchen, Licht von oben",
+		"  links, weicher Schatten. Phönixfeder und Horn neu entworfen.",
+	}},
 	{"1.24.2-beta", []string{
 		"Türkarten besser lesbar: hellere Schrift, Abzeichen mit dunklem",
 		"  Hintergrund statt dunkler Schrift auf Farbe.",
@@ -18,8 +23,6 @@ var changelog = []struct {
 		"  weiterhin in den Einstellungen).",
 	}},
 	{"1.24.0-beta", []string{
-		"Artefakte im Kugel-Look: Sie schweben auf einer runden,",
-		"  schattierten Fassung mit Glanz, Lichtkante und Schatten.",
 		"Die Höhle ist neu gezeichnet: Jedes Material hat eine eigene",
 		"  feine Struktur (Gestein, Erde, Erz, Kristall, Holz, Flüssiges).",
 		"Höhlenwände bekommen Licht von oben, Schatten unten und",
