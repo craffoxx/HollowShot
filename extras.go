@@ -182,7 +182,7 @@ func (g *Game) updateTraps(dt float64) {
 			t.t = 0
 			s := 14 + 0.3*float64(g.floor)
 			g.projs = append(g.projs, Proj{x: float64(t.x) + 0.5 + float64(t.dx)*0.8, y: float64(t.y) + 0.5 + float64(t.dy)*0.8,
-				vx: float64(t.dx) * s, vy: float64(t.dy) * s, life: 2.5, c1: 0xd0d0d0, c2: 0x806040})
+				vx: float64(t.dx) * s, vy: float64(t.dy) * s, life: 2.5, c1: 0xd0d0d0, c2: 0x806040, src: "Pfeilfalle"})
 		}
 		keep = append(keep, t)
 	}
@@ -256,9 +256,34 @@ func (g *Game) startDemo() {
 	d.set.Keys = defaultKeys
 	d.meta.TutDone = true
 	d.daily = false
-	d.newRun()
+	demoSetup(d)
 	g.demo = &demoState{g: d, bot: &simBot{}, lastIn: userInput}
 	g.padOn = false
+}
+
+// demoSetup: the demo should look good, so it starts deeper in the cave
+// with a strong loadout, often right before a boss
+func demoSetup(d *Game) {
+	for _, u := range metaUps {
+		d.meta.Up[u.id] = u.max
+	}
+	d.newRun()
+	for k := 0; k < 3; k++ {
+		d.addBall(randomBallOf(RAR_EPIC+rand.Intn(2)), true)
+	}
+	for k := 0; k < 4; k++ {
+		if c := d.artCards(1, RAR_RARE); len(c) > 0 && c[0].art != nil {
+			d.gainArtifact(c[0].art)
+		}
+	}
+	d.recalc()
+	d.hearts = d.maxHearts
+	if rand.Float64() < 0.5 {
+		d.floor = []int{4, 9, 14}[rand.Intn(3)] // next door is a boss
+	} else {
+		d.floor = 5 + rand.Intn(10)
+	}
+	d.offerDoors()
 }
 
 func (g *Game) stopDemo() {
@@ -316,7 +341,7 @@ func (g *Game) demoTick(dt float64) bool {
 		d.update(dt)
 	default:
 		// run over: start a fresh one
-		d.newRun()
+		demoSetup(d)
 	}
 	return true
 }
@@ -475,6 +500,12 @@ func (g *Game) padUpdate(dt float64) {
 		if tap(PB_START) {
 			in.press[0x0D] = true
 		}
+		if tap(PB_X) {
+			in.press[0x58] = true // skip a reward
+		}
+		if tap(PB_Y) {
+			in.press[0x52] = true // run again
+		}
 		if ry := dz(pad.ry); ry != 0 {
 			g.padWheel += -ry * dt * 8
 			if math.Abs(g.padWheel) >= 1 {
@@ -484,6 +515,14 @@ func (g *Game) padUpdate(dt float64) {
 		}
 	}
 	g.padMx, g.padMy = in.mx, in.my
+}
+
+// keyHint: keyboard or controller wording for a hint
+func (g *Game) keyHint(kb, pad string) string {
+	if g.padOn {
+		return pad
+	}
+	return kb
 }
 
 // drawPadCursor: software cursor while the controller drives the menus

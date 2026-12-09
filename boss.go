@@ -29,7 +29,27 @@ type Minion struct {
 	st                     float64
 }
 
+var variantNames = []string{"Uralter", "Wütender", "Erwachter", "Verderbter", "Gestählter"}
+
+func containsInt(l []int, v int) bool {
+	for _, x := range l {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// bossName: name with variant prefix
+func (g *Game) bossName(b *Boss) string {
+	if b.variant != "" {
+		return b.variant + " " + bossDefs[b.kind].name
+	}
+	return bossDefs[b.kind].name
+}
+
 type Boss struct {
+	variant          string
 	kind, arch, tier int
 	ult              bool
 	phase, mode      int
@@ -80,7 +100,8 @@ type Boss struct {
 
 type Proj struct {
 	x, y, vx, vy, life float64
-	kind               int // 0 plain, 1 corrupting, 2 burning, 3 frost
+	kind               int    // 0 plain, 1 corrupting, 2 burning, 3 frost
+	src                string // what fired it (for the death screen)
 	c1, c2             uint32
 	hom                float64
 	bounce             int
@@ -160,6 +181,21 @@ func (g *Game) spawnBoss() {
 	b := &Boss{kind: k, arch: d.arch, tier: tier, ult: d.ult, x: float64(w.gx) + 0.5, y: float64(w.gy) + 0.5,
 		r: r, baseR: r, hp: hp, max: hp, intro: introLen, castA: -1, lastAb: -1,
 		timeLeft: 120 + 8*math.Min(float64(tier), 10) + 4*float64(g.ups["bosstime"]), abil: d.abil, abT: 2.5, ulT: 10}
+	b.abil = append([]int(nil), d.abil...)
+	// late stages: bosses come back as variants with one learned extra ability
+	if g.floor >= 11 && !d.ult && g.tut == nil {
+		pool := []int{AB_FAN, AB_RING, AB_SPIRAL, AB_RAIN, AB_METEOR, AB_LASER, AB_HOMING, AB_MINES, AB_CROSS, AB_BOUNCE, AB_FIRE, AB_WALLS}
+		for tries := 0; tries < 20; tries++ {
+			a := pool[rand.Intn(len(pool))]
+			if !containsInt(b.abil, a) {
+				b.abil = append(b.abil, a)
+				b.variant = variantNames[rand.Intn(len(variantNames))]
+				b.hp *= 1.1
+				b.max = b.hp
+				break
+			}
+		}
+	}
 	if d.ult {
 		b.timeLeft += 45
 		b.ulT = 7
@@ -510,7 +546,13 @@ func (g *Game) updateHazards(dt float64) {
 		}
 	}
 	g.hazards = out
-	if hit && g.hurt("Volltreffer! Bleib in Bewegung!") {
+	cause := "Einschlag"
+	if g.boss != nil && !g.boss.dead {
+		cause = "Einschlag von " + bossDefs[g.boss.kind].name
+	} else if len(g.enemies) > 0 {
+		cause = "Stampfer eines Felsgolems"
+	}
+	if hit && g.hurt(cause) {
 		g.hazards = nil
 	}
 }
@@ -1523,7 +1565,7 @@ func (g *Game) updateProjs(dt float64) {
 			if math.Hypot(p.x-g.lx, p.y-g.ly) < 1.3 {
 				alive = false
 				g.burst(p.x, p.y, 10, p.c1, p.c2, 14, 0, 0.4, 3)
-				if g.hurt("Getroffen!") {
+				if g.hurt(g.projCause(p)) {
 					return
 				}
 				break

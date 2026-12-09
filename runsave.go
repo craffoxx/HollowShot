@@ -18,30 +18,32 @@ type runArt struct {
 }
 
 type RunSave struct {
-	Ver         int       `json:"ver"`
-	Floor       int       `json:"floor"`
-	Endless     bool      `json:"endless"`
-	Curse       int       `json:"curse"`
-	Cheated     bool      `json:"cheated"`
-	Won         bool      `json:"won"`
-	Hearts      int       `json:"hearts"`
-	ExtraHearts int       `json:"extraHearts"`
-	Splitters   int       `json:"splitters"`
-	Loadout     []runSlot `json:"loadout"`
-	Sel         int       `json:"sel"`
-	Arts        []runArt  `json:"arts"`
-	Perm        []int     `json:"perm"`
-	TotalScore  float64   `json:"totalScore"`
-	Mined       int       `json:"mined"`
-	Shots       int       `json:"shots"`
-	Chests      int       `json:"chests"`
-	BossKills   int       `json:"bossKills"`
-	RunTime     float64   `json:"runTime"`
-	Rerolls     int       `json:"rerolls"`
-	BossSeen    []int     `json:"bossSeen"`
-	PendBonus   int       `json:"pendBonus"`
-	ShopDone    bool      `json:"shopDone"`
-	Revived     bool      `json:"revived"`
+	Ver         int             `json:"ver"`
+	Floor       int             `json:"floor"`
+	Endless     bool            `json:"endless"`
+	Curse       int             `json:"curse"`
+	Cheated     bool            `json:"cheated"`
+	Path        [][4]float64    `json:"path"`   // obj, biome, time, done
+	Dmg         map[int]float64 `json:"damage"` // ball id -> damage
+	Won         bool            `json:"won"`
+	Hearts      int             `json:"hearts"`
+	ExtraHearts int             `json:"extraHearts"`
+	Splitters   int             `json:"splitters"`
+	Loadout     []runSlot       `json:"loadout"`
+	Sel         int             `json:"sel"`
+	Arts        []runArt        `json:"arts"`
+	Perm        []int           `json:"perm"`
+	TotalScore  float64         `json:"totalScore"`
+	Mined       int             `json:"mined"`
+	Shots       int             `json:"shots"`
+	Chests      int             `json:"chests"`
+	BossKills   int             `json:"bossKills"`
+	RunTime     float64         `json:"runTime"`
+	Rerolls     int             `json:"rerolls"`
+	BossSeen    []int           `json:"bossSeen"`
+	PendBonus   int             `json:"pendBonus"`
+	ShopDone    bool            `json:"shopDone"`
+	Revived     bool            `json:"revived"`
 }
 
 func runSavePath() string { return filepath.Join(filepath.Dir(savePath()), "run.json") }
@@ -57,6 +59,17 @@ func (g *Game) saveRun() {
 		ExtraHearts: g.extraHearts, Splitters: g.splitters, Sel: g.sel, TotalScore: g.totalScore,
 		Mined: g.mined, Shots: g.shots, Chests: g.chests, BossKills: g.bossKills, RunTime: g.runTime,
 		Rerolls: g.rerolls, PendBonus: g.pendBonus, ShopDone: g.shopDone, Revived: g.revived, Perm: g.perm[:]}
+	for _, p := range g.path {
+		dn := 0.0
+		if p.done {
+			dn = 1
+		}
+		r.Path = append(r.Path, [4]float64{float64(p.obj), float64(p.bi), p.t, dn})
+	}
+	r.Dmg = map[int]float64{}
+	for v, d := range g.dmgBy {
+		r.Dmg[v.id] += d
+	}
 	for _, sl := range g.loadout {
 		r.Loadout = append(r.Loadout, runSlot{sl.v.id, sl.lvl})
 	}
@@ -101,7 +114,7 @@ func deleteRun(g *Game) {
 
 // continueRun restores the stored run and opens the door selection
 func (g *Game) continueRun(r *RunSave) bool {
-	g.daily = false
+	g.daily, g.weekly = false, false
 	g.newRun()
 	g.loadout = nil
 	for _, s := range r.Loadout {
@@ -134,6 +147,18 @@ func (g *Game) continueRun(r *RunSave) bool {
 	g.floor, g.endless, g.won = r.Floor, r.Endless, r.Won
 	g.curse = r.Curse
 	g.cheated = r.Cheated
+	g.path = nil
+	for _, p := range r.Path {
+		g.path = append(g.path, pathStep{int(p[0]), int(p[1]), p[2], p[3] > 0})
+	}
+	g.dmgBy = map[*BallVar]float64{}
+	for id, d := range r.Dmg {
+		if id >= 0 && id < len(ballCatalog) {
+			g.dmgBy[ballCatalog[id]] += d
+		} else if pariaBall != nil && id == pariaBall.id {
+			g.dmgBy[pariaBall] += d
+		}
+	}
 	g.recalc()
 	g.extraHearts, g.splitters = r.ExtraHearts, r.Splitters
 	g.sel = minI(r.Sel, len(g.loadout)-1)

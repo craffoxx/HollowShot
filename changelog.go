@@ -8,6 +8,21 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.20.0-beta", []string{
+		"Boss-Treffer kosten wieder nur 1 Herz.",
+		"Neue Todesnachrichten: genaue Ursache plus Wortspiel, z. B.",
+		"  \"Da ist dir wohl die Decke auf den Kopf gefallen.\"",
+		"Wochen-Herausforderung: 2 Regeln + Fluch 3, eigene Liste \"WOCHE\".",
+		"Tages-Run: Geist deiner Bestleistung läuft mit, Belohnungen und",
+		"  Händler sind jetzt für alle gleich.",
+		"Boss-Varianten ab Stufe 11 mit einer zusätzlichen Fähigkeit.",
+		"Lava-Warnung: Hitzeschimmer am Rand und Zischen in der Nähe.",
+		"Gespeicherte Runs behalten Weg und Schaden pro Kugel.",
+		"Controller: Hinweise zeigen A/B/X/Y, X überspringt, Y = nochmal.",
+		"Lange Namen zeigen beim Drüberfahren den vollen Text.",
+		"Viele nachträgliche Erfolge erscheinen als ein Sammel-Popup.",
+		"Demo-Modus startet tiefer, mit starker Ausrüstung.",
+	}},
 	{"1.19.0-beta", []string{
 		"Deutlich härter: Bosse zäher (in späten Stufen viel mehr), greifen",
 		"  öfter an, ab Stufe 11 kosten Boss-Treffer 2 Herzen. Mehr Gegner,",
@@ -17,7 +32,6 @@ var changelog = []struct {
 		"  Zähigkeit max. 2 Herzen, Zweite Chance mit 1 Herz.",
 		"Schneller: Licht-Berechnung mehr als doppelt so schnell, weniger",
 		"  Speicherlast, gleichmäßigere 60 FPS. Exe 30% kleiner.",
-		"Entwickler-Tool (F10, nur mit dev.txt neben der Exe).",
 	}},
 	{"1.18.1-beta", []string{
 		"Updater: zeigt über den Patchnotes an, ob gesucht wird, alles",

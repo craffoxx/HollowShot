@@ -24,11 +24,15 @@ type Meta struct {
 	DailyDay   int             `json:"dailyDay"`
 	DailyTries int             `json:"dailyTries"`
 	DailyBest  int             `json:"dailyBest"`
+	WeekKey    int             `json:"weekKey"`
+	WeekTries  int             `json:"weekTries"`
+	WeekBest   int             `json:"weekBest"`
 	Ach        map[string]bool `json:"achievements"`
 	Stat       map[string]int  `json:"stats"`
 	Title      string          `json:"title"`
 	Syn        map[string]bool `json:"synergies"`
 	Mast       map[string]int  `json:"mastery"`
+	Ghost      GhostRun        `json:"dailyGhost"`
 	Curse      int             `json:"curse"`
 	CurseMax   int             `json:"curseMax"`
 	Frame      uint32          `json:"frame"`

@@ -215,7 +215,7 @@ func (g *Game) stepScree() {
 			}
 			tx, ty := float64(t%w.W)+0.5, float64(t/w.W)+0.5
 			if math.Abs(tx-g.lx) < plHalfW+0.5 && math.Abs(ty-g.ly) < plHalfH+0.5 {
-				g.hurt("Herabstürzendes Geröll hat dich getroffen!")
+				g.hurt("Herabstürzendes Geröll von der Decke")
 				w.mat[i] = EMPTY
 				g.paint(i)
 				continue

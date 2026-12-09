@@ -109,17 +109,22 @@ func (g *Game) checkAch(ev int) {
 	if g.meta.Ach == nil {
 		g.meta.Ach = map[string]bool{}
 	}
-	got := false
+	var got []string
 	for _, a := range achList {
 		if g.meta.Ach[a.id] || !a.check(g, ev) {
 			continue
 		}
 		g.meta.Ach[a.id] = true
-		got = true
-		g.achPop = append(g.achPop, a.name)
+		got = append(got, a.name)
 		steamUnlock(a.id)
 	}
-	if got {
+	if len(got) > 2 {
+		// many at once (old progress): one combined banner instead of a long queue
+		g.achPop = append(g.achPop, fmt.Sprintf("%d Erfolge auf einmal! (Sammlung > Erfolge)", len(got)))
+	} else {
+		g.achPop = append(g.achPop, got...)
+	}
+	if len(got) > 0 {
 		g.saveMeta()
 	}
 }
@@ -303,7 +308,38 @@ func dailyModOf(day int) int {
 	return int(uint32(day)*2654435761>>8) % NDM
 }
 
-func (g *Game) dm(k int) bool { return g.daily && g.dailyMod == k }
+func (g *Game) dm(k int) bool {
+	return g.daily && g.dailyMod == k || g.weekly && g.dailyMod2 == k
+}
+
+// thisWeek: year*100 + ISO week number
+func thisWeek() int {
+	y, w := time.Now().ISOWeek()
+	return y*100 + w
+}
+
+// startWeekly: two twists at once, curse level 3, one seed for the whole week
+func (g *Game) startWeekly() {
+	wk := thisWeek()
+	g.daily, g.weekly = true, true
+	g.dailyDay = 90000000 + wk
+	g.dailyMod = dailyModOf(wk * 7)
+	g.dailyMod2 = (g.dailyMod + 1 + int(uint32(wk)*2246822519>>9)%(NDM-1)) % NDM
+	rand.Seed(int64(g.dailyDay))
+	g.newRun()
+	g.curse = 3
+	g.recalc()
+	g.hearts = g.maxHearts
+	if g.dm(DM_GOLD) {
+		g.splitters = 90
+	}
+	if g.meta.WeekKey != wk {
+		g.meta.WeekKey, g.meta.WeekTries, g.meta.WeekBest = wk, 0, 0
+	}
+	g.meta.WeekTries++
+	g.saveMeta()
+	g.toast("Wochen-Herausforderung: "+dailyMods[g.dailyMod].name+" + "+dailyMods[g.dailyMod2].name, 0xc050f0)
+}
 
 // dailySeed makes level layouts and door offers identical for everyone
 func (g *Game) dailySeed(salt int) {
@@ -313,7 +349,7 @@ func (g *Game) dailySeed(salt int) {
 }
 
 func (g *Game) startDaily() {
-	g.daily = true
+	g.daily, g.weekly = true, false
 	g.dailyDay = today()
 	g.dailyMod = dailyModOf(g.dailyDay)
 	rand.Seed(int64(g.dailyDay))
@@ -329,32 +365,37 @@ func (g *Game) startDaily() {
 	g.toast("Tages-Herausforderung: "+dailyMods[g.dailyMod].name, cOrange)
 }
 
-// renderDailyBox: panel in the bottom left of the title screen
+// renderDailyBox: daily and weekly challenge in the bottom left of the title
 func (g *Game) renderDailyBox() {
-	w, h := 196, 82
+	w, h := 150, 114
 	x, y := 6, fbH-h-20
-	day := today()
+	day, wk := today(), thisWeek()
 	k := dailyModOf(day)
-	hov := inRect(in.mx, in.my, x, y, w, h)
-	col := uint32(0xd07030)
-	if hov {
-		col = cOrange
-	}
-	boxT(x, y, w, h, fmt.Sprintf("TAGES-RUN %02d.%02d.", day%100, day/100%100), col)
-	drawText(x+8, y+14, dailyMods[k].name, cOrange, 1)
-	for i, l := range wrap(dailyMods[k].desc, w-16, 1) {
-		if i < 2 {
-			drawText(x+8, y+26+i*10, l, 0xd0d8da, 1)
-		}
-	}
+	boxT(x, y, w, h, fmt.Sprintf("TAGES-RUN %02d.%02d.", day%100, day/100%100), 0xd07030)
+	g.drawClip(x+8, y+12, dailyMods[k].name+": "+dailyMods[k].desc, w-16, cOrange)
 	info := "Noch nicht gespielt"
 	if g.meta.DailyDay == day && g.meta.DailyTries > 0 {
-		info = fmt.Sprintf("Versuche %d · Best %s", g.meta.DailyTries, fmtNum(float64(g.meta.DailyBest)))
+		info = fmt.Sprintf("%dx · Best %s", g.meta.DailyTries, fmtNum(float64(g.meta.DailyBest)))
 	}
-	drawText(x+8, y+50, clip(info, w-16), cGrey3, 1)
-	if btn(button{x + 8, y + h - 20, w - 16, 14, "STARTEN"}, hov) || (hov && in.lPress) {
+	drawText(x+8, y+23, clip(info, w-16), cGrey3, 1)
+	if btn(button{x + 8, y + 35, w - 16, 14, "TAG STARTEN"}, false) {
 		g.lockInput()
 		g.startDaily()
+	}
+	y2 := y + 58
+	m1 := dailyModOf(wk * 7)
+	m2 := (m1 + 1 + int(uint32(wk)*2246822519>>9)%(NDM-1)) % NDM
+	fillRect(x+4, y2-4, w-8, 1, 0x403040)
+	drawText(x+8, y2, fmt.Sprintf("WOCHE %d", wk%100), 0xc050f0, 1)
+	g.drawClip(x+8, y2+11, dailyMods[m1].name+" + "+dailyMods[m2].name+" + Fluch 3", w-16, 0xd090ff)
+	wi := "Noch nicht gespielt"
+	if g.meta.WeekKey == wk && g.meta.WeekTries > 0 {
+		wi = fmt.Sprintf("%dx · Best %s", g.meta.WeekTries, fmtNum(float64(g.meta.WeekBest)))
+	}
+	drawText(x+8, y2+22, clip(wi, w-16), cGrey3, 1)
+	if btn(button{x + 8, y2 + 34, w - 16, 14, "WOCHE STARTEN"}, false) {
+		g.lockInput()
+		g.startWeekly()
 	}
 }
 
@@ -407,8 +448,11 @@ func (g *Game) drawBossIntro() {
 		nc = cYellow
 		drawTextC(fbW/2, y+6, "ULTIMATIVER ENDBOSS", cRedL, 1)
 	}
-	drawTextC(fbW/2+off+2, y+18, d.name, cBlack, 3)
-	drawTextC(fbW/2+off, y+16, d.name, nc, 3)
+	drawTextC(fbW/2+off+2, y+18, g.bossName(b), cBlack, 3)
+	drawTextC(fbW/2+off, y+16, g.bossName(b), nc, 3)
+	if b.variant != "" {
+		drawTextC(fbW/2, y+6, "VARIANTE · neue Fähigkeit: "+abilDefs[b.abil[len(b.abil)-1]].name, cOrange, 1)
+	}
 	drawTextC(fbW/2-off, y+44, archInfo[d.arch].name+" · "+d.title, d.col2, 1)
 	ab := ""
 	for i, k := range d.abil {
@@ -612,6 +656,10 @@ func (g *Game) applyMastery() {
 // restartRun: "again" from the end screen, same mode as before
 func (g *Game) restartRun() {
 	playSound(sndPick)
+	if g.weekly {
+		g.startWeekly()
+		return
+	}
 	if g.daily {
 		g.startDaily()
 		return
@@ -743,7 +791,7 @@ func (g *Game) renderSummary(y int) {
 		yy := y + 12 + i*18
 		drawBallTex(float64(rx+13), float64(yy+5), 5, e.v, g.ttime)
 		col := rarInfo[e.v.rarity].col
-		drawText(rx+24, yy, clip(e.v.name, w-70), col, 1)
+		g.drawClip(rx+24, yy, e.v.name, w-70, col)
 		p := e.d / total
 		ps := fmt.Sprintf("%.0f%%", p*100)
 		drawText(rx+w-8-textW(ps, 1), yy, ps, cWhite, 1)

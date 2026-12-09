@@ -259,7 +259,7 @@ func (g *Game) renderDev() bool {
 		}
 		if !inRun && g.devBtn(cx+200, cy, 140, "Run ab Stufe starten") {
 			f := g.floor
-			g.daily = false
+			g.daily, g.weekly = false, false
 			g.newRun()
 			g.floor = maxi(0, f-1)
 			g.offerDoors()
@@ -468,7 +468,7 @@ func (g *Game) devItemList(cx, cy, cw, ch int, balls, inRun bool) {
 		if hov || d.sel == i {
 			fillRect(x, y, iw, 14, 0x203028)
 		}
-		drawText(x+4, y+3, clip(e.name, iw-8), rarInfo[e.rar].col, 1)
+		g.drawClip(x+4, y+3, e.name, iw-8, rarInfo[e.rar].col)
 		if hov && in.lPress {
 			if !inRun {
 				g.devSay("Starte zuerst einen Run.")

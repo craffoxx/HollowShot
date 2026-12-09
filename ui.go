@@ -356,6 +356,7 @@ func (g *Game) renderPlay() {
 	}
 	g.drawEnemies()
 	g.drawTraps()
+	g.drawGhost()
 	g.drawFloats()
 	// objective pointer
 	if tx, ty, ok := g.target(); ok {
@@ -383,6 +384,7 @@ func (g *Game) renderPlay() {
 		rectLine(0, 0, fbW, fbH, cRedL)
 		rectLine(1, 1, fbW-2, fbH-2, cRedL)
 	}
+	g.drawHeat()
 	g.renderHUD()
 	g.drawBossIntro()
 }
@@ -623,7 +625,7 @@ func (g *Game) renderHUD() {
 		bw := minI(300, fbW-300)
 		bx := fbW/2 - bw/2
 		guarded := bo.arch == A_HANDS || bo.arch == A_CORE || bo.arch == A_TWINS || bo.arch == A_PLANT
-		title := d.name
+		title := g.bossName(g.boss)
 		if bo.ult {
 			title = "ULTIMATIV: " + d.name
 		}
@@ -764,7 +766,7 @@ func (g *Game) renderHUD() {
 	box(hx-8, hotbarBoxY(), hotbarW()+16, 50, 0)
 	if g.sel < len(g.loadout) {
 		sl := g.loadout[g.sel]
-		drawText(hx+maxSlots*(slotS+slotG)+4, hy+2, clip(sl.v.name, hotbarW()-maxSlots*(slotS+slotG)-4), rarInfo[sl.v.rarity].col, 1)
+		g.drawClip(hx+maxSlots*(slotS+slotG)+4, hy+2, sl.v.name, hotbarW()-maxSlots*(slotS+slotG)-4, rarInfo[sl.v.rarity].col)
 		drawText(hx+maxSlots*(slotS+slotG)+4, hy+12, fmt.Sprintf("Stufe %d  ·  %s", sl.lvl, rarInfo[sl.v.rarity].name), cGrey3, 1)
 	}
 	cnt := fmt.Sprintf("KUGELN %d/%d", g.rootBalls(), g.maxBalls())
@@ -871,6 +873,9 @@ func (g *Game) renderHUD() {
 		}
 		if g.floor == 1 && g.set.Hints {
 			hint := "WASD bewegen · Linksklick schießen · Rechtsklick ziehen = Schleuder · I: Inventar"
+			if g.padOn {
+				hint = "L-Stick bewegen · R-Stick zielen · RT/A schießen · B Dash · LB/RB Kugel · Y Inventar"
+			}
 			box(fbW/2-textW(hint, 1)/2-10, bby+60, textW(hint, 1)+20, 17, 0)
 			drawTextC(fbW/2, bby+65, hint, cGrey3, 1)
 		}
@@ -1370,7 +1375,7 @@ func (g *Game) renderTitle() {
 		if smallBtn(x0+bw+6, by, 44, "NEU", cRedL, true) {
 			if g.confirmNew {
 				g.confirmNew = false
-				g.daily = false
+				g.daily, g.weekly = false, false
 				g.newRun()
 				playSound(sndPick)
 				return
@@ -1384,7 +1389,7 @@ func (g *Game) renderTitle() {
 		if !g.meta.TutDone && g.meta.Runs == 0 {
 			g.startTutorial() // very first game: learn the basics first
 		} else {
-			g.daily = false
+			g.daily, g.weekly = false, false
 			g.newRun()
 		}
 		playSound(sndPick)
@@ -1639,7 +1644,7 @@ func (g *Game) renderEnd() {
 		drawTextC(fbW/2, 84, fmt.Sprintf("Im Endlosmodus bis Stufe %d vorgedrungen (Rekord %d).", g.floor, g.meta.BestE), cWhite, 1)
 	} else {
 		drawBlockText(fbW/2, 30, "ENDE", 6, 0x24383c)
-		drawTextC(fbW/2, 84, "Die Fäulnis hat deinen Kern verschlungen.", cWhite, 1)
+		drawTextC(fbW/2, 84, g.deathLine, cYellow, 1)
 	}
 	g.renderSummary(100)
 	// online leaderboard
@@ -1669,7 +1674,7 @@ func (g *Game) renderEnd() {
 	if btn(button{fbW/2 - 136, 322, 132, 16, "ZUM TITEL"}, true) || (in.press[0x0D] && g.meta.Name != "") {
 		g.st = ST_TITLE
 	}
-	if btn(button{fbW/2 + 4, 322, 132, 16, "NOCHMAL [R]"}, false) || (in.press[0x52] && g.meta.Name != "") {
+	if btn(button{fbW/2 + 4, 322, 132, 16, g.keyHint("NOCHMAL [R]", "NOCHMAL (Y)")}, false) || (in.press[0x52] && g.meta.Name != "") {
 		g.restartRun()
 	}
 }
@@ -1776,7 +1781,7 @@ func (g *Game) renderCards() {
 			col = cWhite
 		}
 		box(bx, by, bw, 18, col)
-		drawTextC(fbW/2, by+5, "ÜBERSPRINGEN [X]", col, 1)
+		drawTextC(fbW/2, by+5, g.keyHint("ÜBERSPRINGEN [X]", "ÜBERSPRINGEN (X)"), col, 1)
 		if hov && in.lPress {
 			g.skipCards()
 		}

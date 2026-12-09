@@ -514,6 +514,34 @@ func main() {
 		fmt.Println(strings.Join(shots, " "))
 		return
 	}
+	if os.Getenv("WEEKTEST") != "" {
+		resizeFB(640, 380)
+		g := newGame()
+		g.meta.SeenVer = gameVersion
+		g.st = ST_TITLE
+		g.render()
+		shot("/tmp/week0.png")
+		g.startWeekly()
+		fmt.Println("weekly", g.weekly, "mods", dailyMods[g.dailyMod].name, dailyMods[g.dailyMod2].name, "fluch", g.curse, "herzen", g.maxHearts, "board", g.lbBoard(), boardSuffix(3))
+		g.pickDoor(0)
+		for f := 0; f < 600; f++ {
+			g.update(1.0 / 60)
+			in.endFrame()
+		}
+		fmt.Println("ghost samples", len(g.ghostRec[g.floor]))
+		deleteRun(g)
+		g.openLeaderboard()
+		lb.tab = 3
+		g.render()
+		shot("/tmp/week1.png")
+		return
+	}
+	if os.Getenv("QUIPS") != "" {
+		for _, c := range []string{"Herabstürzendes Geröll von der Decke", "Du bist in die Lava geraten!", "Pfeilfalle", "Spinnennetz", "Einschlag von Glutherz", "Feuerball von Glutherz", "Glutherz hat dich überrannt!", "Die Fäulnis hat dich erwischt!", "xyz"} {
+			fmt.Printf("%-40s -> %s\n", c, deathQuip(c))
+		}
+		return
+	}
 	if os.Getenv("UPDCHECK") != "" {
 		updCheck()
 		time.Sleep(6 * time.Second)

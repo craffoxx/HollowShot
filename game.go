@@ -183,7 +183,8 @@ type Game struct {
 	bannerCol         uint32
 	critFloatT        float64
 	notesOpen         bool
-	daily             bool
+	daily, weekly     bool
+	dailyMod2         int
 	dailyDay          int
 	dailyMod          int
 	ups               map[string]int
@@ -237,6 +238,10 @@ type Game struct {
 	endless           bool
 	tut               *Tutorial
 	lastHurt          string
+	deathLine         string
+	heat, heatSnd     float64
+	ghostRec          map[int][]int16
+	ghostT            float64
 	lockUntil         float64 // click protection after a level
 	needRelease       bool
 	delStep           int
@@ -362,6 +367,7 @@ func (g *Game) newRun() {
 	g.mined, g.shots, g.chests, g.bossKills, g.runTime = 0, 0, 0, 0, 0
 	g.dmgBy, g.path = map[*BallVar]float64{}, nil
 	g.cheated, g.devHearts = false, 0
+	g.ghostRec = map[int][]int16{}
 	g.won = false
 	g.endless = false
 	g.rerolls = 0
@@ -510,6 +516,7 @@ func (g *Game) ballCards(n int) []Card {
 }
 
 func (g *Game) levelComplete() {
+	g.dailySeed(3) // same rewards for everyone in the daily run
 	if g.objDone || g.st != ST_PLAY || g.door.obj == OBJ_TUTORIAL {
 		return
 	}
@@ -1079,11 +1086,6 @@ func (g *Game) hurt(msg string) bool {
 		return false
 	}
 	g.hearts--
-	// from stage 11 boss hits cost two hearts
-	if g.boss != nil && !g.boss.dead && g.floor >= 11 && g.hearts > 0 {
-		g.hearts--
-		g.toast("Schwerer Treffer! -2 Herzen", cRedL)
-	}
 	g.lastHurt = msg
 	g.hitStop(0.08)
 	g.lvlHurt = true
@@ -1204,6 +1206,7 @@ func (g *Game) skipCards() {
 }
 
 func (g *Game) endRun() {
+	g.deathLine = deathQuip(g.lastHurt)
 	deleteRun(g)
 	if g.w != nil && !g.objDone && g.door.obj != OBJ_TUTORIAL {
 		g.path = append(g.path, pathStep{g.door.obj, g.bi, g.lvlT, false})
@@ -1248,8 +1251,13 @@ func (g *Game) endRun() {
 	lb.mu.Lock()
 	lb.submitMsg = ""
 	lb.mu.Unlock()
-	if g.daily && !g.cheated && g.meta.DailyDay == g.dailyDay && int(g.totalScore) > g.meta.DailyBest {
+	if g.weekly && !g.cheated && g.meta.WeekKey == g.dailyDay-90000000 && int(g.totalScore) > g.meta.WeekBest {
+		g.meta.WeekBest = int(g.totalScore)
+		g.saveMeta()
+	}
+	if g.daily && !g.weekly && !g.cheated && g.meta.DailyDay == g.dailyDay && int(g.totalScore) > g.meta.DailyBest {
 		g.meta.DailyBest = int(g.totalScore)
+		g.meta.Ghost = GhostRun{Day: g.dailyDay, Floors: g.ghostRec}
 		g.saveMeta()
 	}
 	if g.meta.Name != "" && !g.cheated {
@@ -1328,6 +1336,8 @@ func (g *Game) updatePlay(dt float64) {
 		g.bannerEvT -= dt
 		g.updateEnemies(dt)
 		g.updateTraps(dt)
+		g.heatTick(dt)
+		g.ghostTick(dt)
 	}
 	g.banner -= dt
 	for k := range g.bonus {

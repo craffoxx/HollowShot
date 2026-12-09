@@ -268,7 +268,7 @@ func (g *Game) updateEnemies(dt float64) {
 			if e.st <= 0 && dist < 22 {
 				e.st = 2.6 + rand.Float64()
 				s := 12.0
-				g.projs = append(g.projs, Proj{x: e.x, y: e.y, vx: dx / dist * s, vy: dy / dist * s, life: 2.5, kind: 3, c1: cWhite, c2: 0xc0c0d0})
+				g.projs = append(g.projs, Proj{x: e.x, y: e.y, vx: dx / dist * s, vy: dy / dist * s, life: 2.5, kind: 3, c1: cWhite, c2: 0xc0c0d0, src: "Spinnennetz"})
 			}
 		case EN_GOLEM:
 			// slow walker; when close it slams the ground (telegraphed)

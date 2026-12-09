@@ -41,6 +41,7 @@ func (g *Game) shopPrice(base int) int {
 }
 
 func (g *Game) openShop(after func()) {
+	g.dailySeed(4)
 	g.boughtHeal, g.boughtCrystal = false, false
 	g.rs.freeRoll = g.rel(R_FEILSCHER)
 	g.rollOffers()
