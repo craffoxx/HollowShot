@@ -627,6 +627,44 @@ func main() {
 		fmt.Println(r, "|", g.deathLine)
 		return
 	}
+	if os.Getenv("DAILYFAIR") != "" {
+		sig := func(maxed bool, weekly bool) string {
+			g := newGame()
+			if maxed {
+				for _, u := range metaUps {
+					g.meta.Up[u.id] = u.max
+				}
+				g.meta.Mast = map[string]int{}
+				for b := 0; b < NB; b++ {
+					g.meta.Mast[fmt.Sprint(b)] = 99999
+				}
+				g.meta.CurseMax, g.meta.Curse = 10, 7
+			} else {
+				g.meta.Up = map[string]int{}
+				g.meta.Mast = nil
+				g.meta.CurseMax, g.meta.Curse = 0, 0
+			}
+			if weekly {
+				g.startWeekly()
+			} else {
+				g.startDaily()
+			}
+			sl := ""
+			for _, s := range g.loadout {
+				sl += s.v.name + ";"
+			}
+			return fmt.Sprintf("herzen=%d spl=%d fluch=%d mods=%+v slots=%s", g.maxHearts, g.splitters, g.curse, g.mods, sl)
+		}
+		for _, wk := range []bool{false, true} {
+			a, b := sig(false, wk), sig(true, wk)
+			fmt.Println("woche", wk, "gleich:", a == b)
+			if a != b {
+				fmt.Println(a)
+				fmt.Println(b)
+			}
+		}
+		return
+	}
 	if os.Getenv("QUIPS") != "" {
 		for _, c := range []string{"Herabstürzendes Geröll von der Decke", "Du bist in die Lava geraten!", "Pfeilfalle", "Spinnennetz", "Einschlag von Glutherz", "Feuerball von Glutherz", "Glutherz hat dich überrannt!", "Die Fäulnis hat dich erwischt!", "xyz"} {
 			fmt.Printf("%-40s -> %s\n", c, deathQuip(c))

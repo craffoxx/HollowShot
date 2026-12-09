@@ -8,6 +8,11 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.20.4-beta", []string{
+		"Tages- und Wochen-Run: alle starten mit gleichen Bedingungen.",
+		"  Seelenschmiede, Kugel-Meisterschaft und eigene Fluch-Stufe",
+		"  zählen dort nicht.",
+	}},
 	{"1.20.3-beta", []string{
 		"Kleine Verbesserungen und Feinschliff.",
 	}},

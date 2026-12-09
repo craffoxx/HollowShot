@@ -646,6 +646,9 @@ func (g *Game) gainMastery() {
 }
 
 func (g *Game) applyMastery() {
+	if g.daily { // daily and weekly runs: same conditions for everyone
+		return
+	}
 	for base := 0; base < NB; base++ {
 		if _, s := g.mastery(base); s > 0 {
 			g.mods.typeDmg[base] += 0.04 * float64(s)
