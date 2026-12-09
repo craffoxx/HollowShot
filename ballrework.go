@@ -3,8 +3,6 @@ package main
 import (
 	"fmt"
 	"math"
-	"math/rand"
-	"sort"
 )
 
 // Ball rework (v1.21): retired types, new traits, evolutions, element tags
@@ -250,32 +248,32 @@ func (g *Game) reworkTraitHit(b *Ball, ci int, d float64) {
 	}
 	dx, dy := b.vx/sp, b.vy/sp
 	if v.has(T_LANZE) {
-		g.lineDmg(x, y, dx, dy, 5, d*0.4, 0xe0d090)
+		g.lineDmg(x, y, dx, dy, 4, d*0.25, 0xe0d090)
 	}
 	if v.has(T_KREUZ) {
 		for _, o := range []int{1, -1, w.W, -w.W} {
 			for k := 1; k <= 2; k++ {
-				g.damage(ci+o*k, d*0.3)
+				g.damage(ci+o*k, d*0.18)
 			}
 		}
 	}
 	if v.has(T_HAMMER) {
 		for k := -2; k <= 2; k++ {
 			if k != 0 {
-				g.damage(w.idx(clampi(int(x-dy*float64(k)), 0, w.W-1), clampi(int(y+dx*float64(k)), 0, w.H-1)), d*0.35)
+				g.damage(w.idx(clampi(int(x-dy*float64(k)), 0, w.W-1), clampi(int(y+dx*float64(k)), 0, w.H-1)), d*0.22)
 			}
 		}
 	}
 	if v.has(T_WUCHT2) {
 		for _, o := range []int{1, -1, w.W, -w.W} {
-			g.damage(ci+o, d*0.4)
+			g.damage(ci+o, d*0.25)
 		}
 	}
 	if v.has(T_QUER) && g.rnd() < 0.3 {
 		base := math.Atan2(-b.vy, -b.vx)
 		for k := -1; k <= 1; k += 2 {
 			a := base + float64(k)*0.6
-			g.spawnChild(b, CK_SHARD, b.x, b.y, math.Cos(a)*sp, math.Sin(a)*sp, d*0.35, 2, 1.2)
+			g.spawnChild(b, CK_SHARD, b.x, b.y, math.Cos(a)*sp, math.Sin(a)*sp, d*0.25, 2, 1.2)
 		}
 	}
 }
@@ -288,7 +286,7 @@ func (g *Game) reworkTraitTick(b *Ball, dt float64) {
 			b.ax = 0
 			if _, ci := g.solid(b.x-b.vx*0.05, b.y-b.vy*0.05); ci >= 0 {
 				for _, o := range []int{g.w.W, -g.w.W, 1, -1} {
-					g.damage(ci+o, g.bd(b)*0.12)
+					g.damage(ci+o, g.bd(b)*0.08)
 				}
 			}
 		}
@@ -298,7 +296,7 @@ func (g *Game) reworkTraitTick(b *Ball, dt float64) {
 		a := b.age * 7
 		mx, my := b.x+math.Cos(a)*1.6, b.y+math.Sin(a)*1.6
 		if s, ci := g.solid(mx, my); s && ci >= 0 {
-			g.damage(ci, g.bd(b)*0.25*dt*12)
+			g.damage(ci, g.bd(b)*0.15*dt*12)
 		}
 	}
 }
@@ -319,7 +317,7 @@ func (g *Game) detonateZuender() bool {
 		return false
 	}
 	L := float64(last.lvl)
-	g.explode(last.x, last.y, 2.6+0.3*L, g.bd(last)*3.2, 0xff8040)
+	g.explode(last.x, last.y, 2.2+0.2*L, g.bd(last)*2.3, 0xff8040)
 	last.dead = true
 	return true
 }
@@ -585,67 +583,6 @@ func (g *Game) flowWater() {
 	}
 	if cells == 0 {
 		g.water = false
-	}
-}
-
-// addReworkBalls appends the v1.21 balls to the catalog without touching the
-// old entries (ids, names and rarities of existing balls stay the same).
-// Retired types are hidden; the new types fill the catalog back to 300.
-func addReworkBalls(add func(int, []int, string) *BallVar, pick func([]int, int, map[int]bool) []int, r *rand.Rand) {
-	var old []*BallVar
-	active := 0
-	for _, v := range ballCatalog {
-		if retiredBase[v.base] {
-			v.retired = true
-			continue
-		}
-		active++
-		if v.base != B_PARIA {
-			old = append(old, v)
-		}
-	}
-	sort.Slice(old, func(a, b int) bool { return old[a].power < old[b].power })
-	first := len(ballCatalog)
-	for b := B_ZUENDER; b < NB; b++ {
-		if add(b, nil, ballDefs[b].name) != nil {
-			active++
-		}
-	}
-	var pos, neg []int
-	for t := 0; t < NTRAIT; t++ {
-		if traits[t].power > 0 {
-			pos = append(pos, t)
-		} else {
-			neg = append(neg, t)
-		}
-	}
-	news := NB - B_ZUENDER
-	for k, guard := 0, 0; active < 300 && guard < 20000; guard++ {
-		base := B_ZUENDER + k%news
-		used := map[int]bool{}
-		var tr []int
-		switch k % 10 {
-		case 0, 1, 2, 3, 4, 5:
-			tr = pick(pos, 1+r.Intn(2)+r.Intn(2), used)
-		case 6:
-			tr = pick(neg, 1+r.Intn(2), used)
-		default:
-			tr = append(pick(pos, 1+r.Intn(2), used), pick(neg, 1, used)...)
-		}
-		if len(tr) == 0 {
-			continue
-		}
-		sort.Ints(tr)
-		if add(base, tr, "") != nil {
-			active++
-			k++
-		}
-	}
-	// rarity of the new balls: their place among the old ones by strength
-	for _, v := range ballCatalog[first:] {
-		v.power = ballPower(v)
-		rank := sort.Search(len(old), func(i int) bool { return old[i].power >= v.power })
-		v.rarity = rarityByRank(rank, len(old))
 	}
 }
 

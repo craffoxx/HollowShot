@@ -96,7 +96,7 @@ func (g *Game) loadMeta() {
 }
 
 // catalogVersion: bump whenever the ball/artifact catalogs change
-const catalogVersion = 3
+const catalogVersion = 4
 
 func (g *Game) saveMeta() {
 	if demoMode {

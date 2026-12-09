@@ -8,6 +8,17 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.22.0-beta", []string{
+		"Alle 300 Kugeln neu ausgewürfelt: die neuen Eigenschaften",
+		"  (Lanzenstoß, Mond, Feuerspur ...) gibt es jetzt überall.",
+		"  Deine Kugel-Sammlung beginnt dadurch neu.",
+		"Neues Aussehen für alle Kugeln: Der Kugeltyp gibt das Motiv,",
+		"  die Haupteigenschaft eine eigene Verzierung - alles animiert.",
+		"  Seltene Kugeln leuchten, legendäre funkeln.",
+		"Leerenkugeln (Schwarzes Loch) und alle Explosionen schwächer:",
+		"  Bombe, Mine, Feuerwerk, Fernzünder, Explosiv und Instabil.",
+		"Späte Bosse halten mehr aus und greifen öfter an.",
+	}},
 	{"1.21.2-beta", []string{
 		"Artefakte für entfernte Kugelarten wirken jetzt auf deren",
 		"  Nachfolger (z. B. Lanzenkugel -> Laserkugel).",

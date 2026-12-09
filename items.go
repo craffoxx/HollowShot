@@ -108,7 +108,7 @@ var traits = [NTRAIT]TraitDef{
 	{"Giftige", "der Natter", "Treffer vergiften", 1},
 	{"Brennende", "der Glut", "Treffer entzünden", 1},
 	{"Eisige", "des Frosts", "Treffer frieren ein", 1},
-	{"Explosive", "des Donners", "15% Chance auf Explosion", 1.3},
+	{"Explosive", "des Donners", "12% Chance auf eine kleine Explosion", 1.0},
 	{"Geladene", "des Sturms", "20% Chance auf Kettenblitz", 1.2},
 	{"Spaltende", "der Vielen", "8% Chance sich zu teilen", 1.2},
 	{"Präzise", "des Falken", "20% mehr kritische Treffer", 1},

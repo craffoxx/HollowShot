@@ -762,6 +762,29 @@ func main() {
 		shot("/tmp/reso.png")
 		return
 	}
+	if os.Getenv("LOOKSHEET") != "" {
+		resizeFB(640, 380)
+		newGame()
+		for frame := 0; frame < 2; frame++ {
+			fillRect(0, 0, fbW, fbH, 0x10181a)
+			// one ball per main trait plus a few rare ones
+			seen := map[int]bool{}
+			i := 0
+			for _, v := range ballCatalog {
+				if i >= 40 || v.look.mark < 0 || seen[v.look.mark] {
+					continue
+				}
+				seen[v.look.mark] = true
+				x, y := 8+(i%5)*126, 10+(i/5)*46
+				drawBallTex(float64(x+14), float64(y+14), 11, v, float64(frame)*0.35+1)
+				drawText(x+30, y+6, clip(v.name, 94), rarInfo[v.rarity].col, 1)
+				drawText(x+30, y+16, clip(traits[v.look.mark].adj, 94), cGrey3, 1)
+				i++
+			}
+			shot(fmt.Sprintf("/tmp/look%d.png", frame))
+		}
+		return
+	}
 	if os.Getenv("QUIPS") != "" {
 		for _, c := range []string{"Herabstürzendes Geröll von der Decke", "Du bist in die Lava geraten!", "Pfeilfalle", "Spinnennetz", "Einschlag von Glutherz", "Feuerball von Glutherz", "Glutherz hat dich überrannt!", "Die Fäulnis hat dich erwischt!", "xyz"} {
 			fmt.Printf("%-40s -> %s\n", c, deathQuip(c))

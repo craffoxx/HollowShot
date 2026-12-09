@@ -289,7 +289,7 @@ func (g *Game) spawnBall(sl Slot, x, y, ang float64) *Ball {
 	case B_GHOST:
 		b.maxAge = (3 + 0.8*float64(l)) * g.mods.life
 	case B_VOID:
-		b.maxAge = (3 + 1*float64(l)) * g.mods.life
+		b.maxAge = (2.5 + 0.6*float64(l)) * g.mods.life
 	}
 	if v.has(T_EWIG) {
 		b.life *= 2
@@ -332,8 +332,8 @@ func (g *Game) traitHit(b *Ball, ci int) {
 			g.damage(ci+d, g.bd(b)*0.5)
 		}
 	}
-	if v.has(T_EXPLOSIV) && g.rnd() < 0.15 {
-		g.explode(b.x, b.y, 1.8+g.mods.expl, g.bd(b), cRedL)
+	if v.has(T_EXPLOSIV) && g.rnd() < 0.12 {
+		g.explode(b.x, b.y, 1.4+g.mods.expl*0.7, g.bd(b)*0.6, cRedL)
 	}
 	if v.has(T_GELADEN) && g.rnd() < 0.2 {
 		for tries := 0; tries < 20; tries++ {
@@ -362,7 +362,7 @@ func (g *Game) traitHit(b *Ball, ci int) {
 	}
 	if v.has(T_INSTABIL) && g.rnd() < 0.03 {
 		b.dead = true
-		g.explode(b.x, b.y, 1.5, g.bd(b), cOrange)
+		g.explode(b.x, b.y, 1.3, g.bd(b)*0.7, cOrange)
 	}
 }
 
@@ -580,7 +580,7 @@ func (g *Game) ballHitBoss(b *Ball, part int) {
 	b.squash = 0.4
 	switch b.t {
 	case B_BOMB:
-		g.explode(b.x, b.y, 1.6+L*0.4, d*0.75, cRedL)
+		g.explode(b.x, b.y, 1.4+L*0.3, d*0.6, cRedL)
 		b.charges--
 		if b.charges <= 0 {
 			b.dead = true
@@ -667,7 +667,7 @@ func (g *Game) ballHit(b *Ball, ci int) bool {
 		}
 		return false
 	case B_BOMB:
-		g.explode(b.x, b.y, 1.6+L*0.4+g.mods.expl, d*0.75, cRedL)
+		g.explode(b.x, b.y, 1.4+L*0.3+g.mods.expl*0.7, d*0.6, cRedL)
 		b.charges--
 		if b.charges <= 0 {
 			b.dead = true
@@ -866,7 +866,7 @@ func (g *Game) ballTick(b *Ball, dt float64) {
 				for dx := -ri; dx <= ri; dx++ {
 					fx, fy := float64(cx+dx)+0.5-b.x, float64(cy+dy)+0.5-b.y
 					if fx*fx+fy*fy <= r*r && w.in(cx+dx, cy+dy) {
-						g.damage(w.idx(cx+dx, cy+dy), g.bd(b)*0.6)
+						g.damage(w.idx(cx+dx, cy+dy), g.bd(b)*0.45)
 						if w.mat[w.idx(cx+dx, cy+dy)] != EMPTY {
 							b.life -= 0.15 // every swallowed pixel costs lifetime
 						}

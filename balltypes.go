@@ -485,7 +485,7 @@ func (g *Game) newTick(b *Ball, dt float64) {
 			cols := []uint32{cRedL, cYellow, cGreen, cTeal, cPink, cOrange, cWhite, cPurple}
 			for k := 0; k < 8; k++ {
 				a := float64(k)*math.Pi/4 + g.rnd()*0.3
-				if c := g.spawnChild(b, CK_SHARD, b.x, b.y, math.Cos(a)*30, math.Sin(a)*30, g.bd(b)*0.55, 3, 2.5); c != nil {
+				if c := g.spawnChild(b, CK_SHARD, b.x, b.y, math.Cos(a)*30, math.Sin(a)*30, g.bd(b)*0.45, 3, 2.0); c != nil {
 					c.col = cols[k]
 				}
 			}
@@ -542,8 +542,8 @@ func (g *Game) newTick(b *Ball, dt float64) {
 		if b.st > 0.6 && b.n < 4 {
 			b.st = 0
 			b.n++
-			if c := g.spawnChild(b, CK_TIMED, b.x, b.y, 0, 0, g.bd(b)*0.9, 1, 1.5); c != nil {
-				c.cr = 1.4 + 0.1*L
+			if c := g.spawnChild(b, CK_TIMED, b.x, b.y, 0, 0, g.bd(b)*0.75, 1, 1.5); c != nil {
+				c.cr = 1.25 + 0.08*L
 				c.scale = 0.5
 			}
 		}

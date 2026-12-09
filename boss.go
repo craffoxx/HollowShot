@@ -173,7 +173,7 @@ func (g *Game) spawnBoss() {
 		hp *= 1.25
 	}
 	hp *= 1 + 0.15*float64(g.depthCurse())
-	hp *= 1 + 0.035*math.Max(0, float64(g.floor-8)) // late stages get much tougher
+	hp *= 1 + 0.06*math.Max(0, float64(g.floor-8)) // late stages get much tougher
 	if g.tut != nil {
 		hp *= 0.8 // the tutorial boss stays gentle
 	}
@@ -863,6 +863,7 @@ func (g *Game) updateAbilities(b *Boss, dt, sm float64) {
 	if g.cu(6) {
 		cd *= 0.85
 	}
+	cd *= math.Max(0.7, 1-0.02*math.Max(0, float64(g.floor-8))) // late bosses attack more often
 	if b.enrageT > 0 {
 		cd *= 0.6
 	}

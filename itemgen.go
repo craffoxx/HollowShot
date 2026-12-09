@@ -131,12 +131,13 @@ func buildBallCatalog() {
 		ballCatalog = append(ballCatalog, v)
 		return v
 	}
-	for b := 0; b < B_PARIA; b++ {
+	bases := genBases()
+	for _, b := range bases {
 		add(b, nil, ballDefs[b].name)
 	}
 	pariaBall = add(B_PARIA, nil, ballDefs[B_PARIA].name)
 	var pos, neg []int
-	for t := 0; t < T_LANZE; t++ { // the old catalog keeps its traits
+	for t := 0; t < NTRAIT; t++ {
 		if traits[t].power > 0 {
 			pos = append(pos, t)
 		} else {
@@ -169,7 +170,7 @@ func buildBallCatalog() {
 	rr := 0
 	fill := func(n int, gen func(used map[int]bool) []int) {
 		for made, guard := 0, 0; made < n && guard < 5000; guard++ {
-			base := rr % B_PARIA
+			base := bases[rr%len(bases)]
 			rr++
 			for tries := 0; tries < 300; tries++ {
 				used := map[int]bool{}
@@ -185,11 +186,22 @@ func buildBallCatalog() {
 			}
 		}
 	}
-	fill(135, func(u map[int]bool) []int { return pick(pos, 1+r.Intn(2)+r.Intn(2), u) })
+	fill(137, func(u map[int]bool) []int { return pick(pos, 1+r.Intn(2)+r.Intn(2), u) })
 	fill(21, func(u map[int]bool) []int { return pick(neg, 1+r.Intn(2), u) })
-	fill(84, func(u map[int]bool) []int { return append(pick(pos, 1+r.Intn(2), u), pick(neg, 1, u)...) })
+	fill(86, func(u map[int]bool) []int { return append(pick(pos, 1+r.Intn(2), u), pick(neg, 1, u)...) })
 	rankBalls()
-	addReworkBalls(add, pick, r)
+}
+
+// genBases: every ball type that is generated (retired types only live on
+// as evolutions), Paria excluded
+func genBases() []int {
+	var out []int
+	for b := 0; b < NB; b++ {
+		if b != B_PARIA && !retiredBase[b] {
+			out = append(out, b)
+		}
+	}
+	return out
 }
 
 // baseDup: traits that only repeat what the base type already does

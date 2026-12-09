@@ -6,7 +6,8 @@ import "math"
 // trait (colour + overlay motif); every artifact an icon from its name.
 
 // drawBallTex draws ball v at (cx, cy) with radius r (screen pixels)
-func drawBallTex(cx, cy, r float64, v *BallVar, t float64) {
+// drawBallTexOld: the pre-1.22 look (kept for reference, unused)
+func drawBallTexOld(cx, cy, r float64, v *BallVar, t float64) {
 	if v == nil {
 		ballSprite(cx, cy, r, cWhite)
 		return
