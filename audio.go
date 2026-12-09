@@ -487,39 +487,45 @@ func prewarmMusic() {
 
 // ---------------- embedded level song (8-bit mu-law, 32 kHz) ----------------
 //
-//go:embed song.mul
-var songMul []byte
+//go:embed song.adp
+var songAdp []byte // IMA ADPCM, 4 bit per sample (half the size of the old mu-law file)
 
 var songData []float32
 
-func mulawDecode(u byte) float32 {
-	u = ^u
-	sign := u & 0x80
-	exp := int(u>>4) & 7
-	man := int(u & 0x0F)
-	s := ((man << 3) + 0x84) << exp
-	s -= 0x84
-	if sign != 0 {
-		s = -s
-	}
-	return float32(s) / 32768
-}
+var adpIdx = [16]int{-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8}
+var adpStep = [89]int{7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767}
 
 func decodeSong() {
-	b := songMul
-	if len(b) < 12 || string(b[:4]) != "PGM1" {
+	b := songAdp
+	if len(b) < 12 || string(b[:4]) != "PGA1" {
 		return
 	}
 	rate := float64(binary.LittleEndian.Uint32(b[4:]))
-	n := int(binary.LittleEndian.Uint32(b[8:]))
-	if n > len(b)-12 {
-		n = len(b) - 12
+	n := minI(int(binary.LittleEndian.Uint32(b[8:])), (len(b)-12)*2)
+	src := make([]float32, n)
+	pred, idx := 0, 0
+	for k := 0; k < n; k++ {
+		code := int(b[12+k/2]>>(4*(k&1))) & 15
+		step := adpStep[idx]
+		dq := step >> 3
+		if code&4 != 0 {
+			dq += step
+		}
+		if code&2 != 0 {
+			dq += step >> 1
+		}
+		if code&1 != 0 {
+			dq += step >> 2
+		}
+		if code&8 != 0 {
+			pred -= dq
+		} else {
+			pred += dq
+		}
+		pred = clampi(pred, -32768, 32767)
+		idx = clampi(idx+adpIdx[code], 0, 88)
+		src[k] = float32(pred) / 32768 * 0.9
 	}
-	var tab [256]float32
-	for i := range tab {
-		tab[i] = mulawDecode(byte(i)) * 0.9
-	}
-	src := b[12 : 12+n]
 	m := int(float64(n) * mixRateF / rate)
 	out := make([]float32, m)
 	ratio := rate / mixRateF
@@ -528,9 +534,9 @@ func decodeSong() {
 		j := int(p)
 		f := float32(p - float64(j))
 		if j+1 < n {
-			out[i] = tab[src[j]]*(1-f) + tab[src[j+1]]*f
+			out[i] = src[j]*(1-f) + src[j+1]*f
 		} else if j < n {
-			out[i] = tab[src[j]]
+			out[i] = src[j]
 		}
 	}
 	songData = out

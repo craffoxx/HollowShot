@@ -206,6 +206,9 @@ type Game struct {
 	idleT             float64
 	idleIn            int
 	evDark            float64
+	dev               devState
+	cheated           bool
+	devHearts         int
 	enemies           []*Enemy
 	enemyT            float64
 	arenaWave         int
@@ -287,6 +290,9 @@ const jumpRange = 20
 
 func (g *Game) maxBalls() int {
 	n := 10
+	if g.dev.rapid {
+		n = 60
+	}
 	if g.bon(BON_FLUT) {
 		n += 6
 	}
@@ -355,6 +361,7 @@ func (g *Game) newRun() {
 	g.hearts = g.maxHearts
 	g.mined, g.shots, g.chests, g.bossKills, g.runTime = 0, 0, 0, 0, 0
 	g.dmgBy, g.path = map[*BallVar]float64{}, nil
+	g.cheated, g.devHearts = false, 0
 	g.won = false
 	g.endless = false
 	g.rerolls = 0
@@ -423,7 +430,7 @@ func (g *Game) loadLevel() {
 	case OBJ_BOSS, OBJ_TUTORIAL:
 		g.corrStart = 1e9
 	default:
-		g.corrStart = math.Max(12, 42-1.5*float64(lvl))
+		g.corrStart = math.Max(10, 34-1.5*float64(lvl))
 	}
 	g.goldMax = 80 * math.Pow(1.2, math.Min(float64(lvl-1), 20)) * deepGrowth(1.06, maxi(1, lvl-20), 41, 0.03)
 	g.goldHP = g.goldMax
@@ -1072,10 +1079,15 @@ func (g *Game) hurt(msg string) bool {
 		return false
 	}
 	g.hearts--
+	// from stage 11 boss hits cost two hearts
+	if g.boss != nil && !g.boss.dead && g.floor >= 11 && g.hearts > 0 {
+		g.hearts--
+		g.toast("Schwerer Treffer! -2 Herzen", cRedL)
+	}
 	g.lastHurt = msg
 	g.hitStop(0.08)
 	g.lvlHurt = true
-	g.invuln = 2 + 0.2*float64(g.ups["invuln"])
+	g.invuln = 1.4 + 0.2*float64(g.ups["invuln"])
 	g.relicHurtAfter()
 	g.hurtFlash = 0.5
 	g.shake = 5
@@ -1083,10 +1095,10 @@ func (g *Game) hurt(msg string) bool {
 	g.burst(g.lx, g.ly, 20, cRedL, cRust, 20, 10, 0.7, 3)
 	if g.hearts <= 0 && g.ups["revive"] > 0 && !g.revived {
 		g.revived = true
-		g.hearts = minI(2, g.maxHearts)
-		g.invuln = 3
+		g.hearts = 1
+		g.invuln = 2.5
 		g.burst(g.lx, g.ly, 30, cWhite, cYellow, 30, -10, 1, 3)
-		g.toast("Zweite Chance! Weiter mit 2 Herzen.", cYellow)
+		g.toast("Zweite Chance! Weiter mit 1 Herz.", cYellow)
 		return false
 	}
 	if g.hearts <= 0 {
@@ -1236,11 +1248,11 @@ func (g *Game) endRun() {
 	lb.mu.Lock()
 	lb.submitMsg = ""
 	lb.mu.Unlock()
-	if g.daily && g.meta.DailyDay == g.dailyDay && int(g.totalScore) > g.meta.DailyBest {
+	if g.daily && !g.cheated && g.meta.DailyDay == g.dailyDay && int(g.totalScore) > g.meta.DailyBest {
 		g.meta.DailyBest = int(g.totalScore)
 		g.saveMeta()
 	}
-	if g.meta.Name != "" {
+	if g.meta.Name != "" && !g.cheated {
 		g.lbSent = true
 		lbSubmit(g.meta.Name, g.totalScore, g.floor, g.lbBoard(), g.myCC(), g.prof())
 	}
@@ -1499,7 +1511,7 @@ func (g *Game) updatePlay(dt float64) {
 			g.corrCompT = 0.25
 			g.compactCorr()
 		}
-		rate := 3.2 * math.Pow(1.09, math.Min(float64(g.floor-1), 24)) * (1 + 0.03*math.Max(0, float64(g.floor-25))) * (1 + (g.time-g.corrStart)/90) * (1 + math.Sqrt(float64(g.corrN))/4) * g.mods.corr * biomes[g.bi].corr * emult * g.modCorrMul()
+		rate := 3.7 * math.Pow(1.09, math.Min(float64(g.floor-1), 24)) * (1 + 0.03*math.Max(0, float64(g.floor-25))) * (1 + (g.time-g.corrStart)/90) * (1 + math.Sqrt(float64(g.corrN))/4) * g.mods.corr * biomes[g.bi].corr * emult * g.modCorrMul()
 		if g.door.obj == OBJ_PURGE {
 			rate *= 0.45
 		}
@@ -1650,6 +1662,13 @@ func (g *Game) guardInput() {
 
 func (g *Game) update(dt float64) {
 	g.ttime += dt
+	g.devTick(dt)
+	if g.dev.open {
+		return
+	}
+	if g.dev.fast {
+		dt *= 2
+	}
 	g.padUpdate(dt)
 	if g.demoTick(dt) {
 		return

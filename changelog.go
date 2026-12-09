@@ -8,6 +8,17 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.19.0-beta", []string{
+		"Deutlich härter: Bosse zäher (in späten Stufen viel mehr), greifen",
+		"  öfter an, ab Stufe 11 kosten Boss-Treffer 2 Herzen. Mehr Gegner,",
+		"  Fallen und Elite-Gegner schon ab Stufe 4, Fäulnis früher und",
+		"  schneller, weniger Zeit, kürzere Unverwundbarkeit nach Treffern.",
+		"Seelenschmiede: Wucht +3,5% statt 5%, Bossjäger +3% statt 5%,",
+		"  Zähigkeit max. 2 Herzen, Zweite Chance mit 1 Herz.",
+		"Schneller: Licht-Berechnung mehr als doppelt so schnell, weniger",
+		"  Speicherlast, gleichmäßigere 60 FPS. Exe 30% kleiner.",
+		"Entwickler-Tool (F10, nur mit dev.txt neben der Exe).",
+	}},
 	{"1.18.1-beta", []string{
 		"Updater: zeigt über den Patchnotes an, ob gesucht wird, alles",
 		"  aktuell ist oder die Prüfung fehlschlug. Sucht im Titel alle",

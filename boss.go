@@ -128,7 +128,7 @@ func (g *Game) pickBoss(level int) int {
 
 func bossHP(tier int, ult bool) float64 {
 	t := float64(tier)
-	hp := 380 * math.Pow(1+t, 1.55) * deepGrowth(1.06, maxi(1, tier-2), 18, 0.05)
+	hp := 470 * math.Pow(1+t, 1.55) * deepGrowth(1.06, maxi(1, tier-2), 18, 0.05)
 	if ult {
 		hp *= math.Min(1.6, 0.95+0.07*t) // the first ultimate bosses are gentler
 	}
@@ -153,6 +153,10 @@ func (g *Game) spawnBoss() {
 		hp *= 1.25
 	}
 	hp *= 1 + 0.15*float64(g.depthCurse())
+	hp *= 1 + 0.035*math.Max(0, float64(g.floor-8)) // late stages get much tougher
+	if g.tut != nil {
+		hp *= 0.8 // the tutorial boss stays gentle
+	}
 	b := &Boss{kind: k, arch: d.arch, tier: tier, ult: d.ult, x: float64(w.gx) + 0.5, y: float64(w.gy) + 0.5,
 		r: r, baseR: r, hp: hp, max: hp, intro: introLen, castA: -1, lastAb: -1,
 		timeLeft: 120 + 8*math.Min(float64(tier), 10) + 4*float64(g.ups["bosstime"]), abil: d.abil, abT: 2.5, ulT: 10}
@@ -814,7 +818,7 @@ func (g *Game) updateAbilities(b *Boss, dt, sm float64) {
 	if len(b.abil) == 0 || b.chanStorm > 0 || b.dashN > 0 {
 		return
 	}
-	cd := math.Max(0.9, 2.5*math.Pow(0.96, float64(b.tier))) * (1 - 0.25*float64(b.phase))
+	cd := math.Max(0.8, 2.1*math.Pow(0.96, float64(b.tier))) * (1 - 0.25*float64(b.phase))
 	if g.cu(6) {
 		cd *= 0.85
 	}

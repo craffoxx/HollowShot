@@ -46,7 +46,7 @@ func (g *Game) spawnLevelEnemies() {
 		g.nextWave()
 		return
 	}
-	n := minI(g.floor/2, 12)
+	n := minI(g.floor/2+g.floor/4, 14)
 	if g.cu(2) {
 		n = minI(g.floor/2+2, 13)
 	}

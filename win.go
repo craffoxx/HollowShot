@@ -353,6 +353,7 @@ func main() {
 	}
 	var m winMsg
 	last := time.Now()
+	next := last
 	for !quitReq {
 		for {
 			ok, _, _ := pPeekMessageW.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0, 1)
@@ -387,9 +388,13 @@ func main() {
 		in.endFrame()
 		present()
 		pumpAudio()
-		el := time.Since(now)
-		if el < 16*time.Millisecond {
-			time.Sleep(16*time.Millisecond - el)
+		// steady 60 fps: sleep until the next frame deadline instead of a
+		// fixed 16 ms after each frame (avoids drift and uneven frames)
+		next = next.Add(time.Second / 60)
+		if d := time.Until(next); d > 0 {
+			time.Sleep(d)
+		} else if d < -50*time.Millisecond {
+			next = time.Now()
 		}
 	}
 	g.saveMeta()

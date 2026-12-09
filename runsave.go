@@ -22,6 +22,7 @@ type RunSave struct {
 	Floor       int       `json:"floor"`
 	Endless     bool      `json:"endless"`
 	Curse       int       `json:"curse"`
+	Cheated     bool      `json:"cheated"`
 	Won         bool      `json:"won"`
 	Hearts      int       `json:"hearts"`
 	ExtraHearts int       `json:"extraHearts"`
@@ -52,7 +53,7 @@ func (g *Game) saveRun() {
 	if g.tut != nil || g.noRunSave || g.hearts <= 0 || g.daily {
 		return
 	}
-	r := RunSave{Ver: catalogVersion, Floor: g.floor, Endless: g.endless, Curse: g.curse, Won: g.won, Hearts: g.hearts,
+	r := RunSave{Ver: catalogVersion, Floor: g.floor, Endless: g.endless, Curse: g.curse, Cheated: g.cheated, Won: g.won, Hearts: g.hearts,
 		ExtraHearts: g.extraHearts, Splitters: g.splitters, Sel: g.sel, TotalScore: g.totalScore,
 		Mined: g.mined, Shots: g.shots, Chests: g.chests, BossKills: g.bossKills, RunTime: g.runTime,
 		Rerolls: g.rerolls, PendBonus: g.pendBonus, ShopDone: g.shopDone, Revived: g.revived, Perm: g.perm[:]}
@@ -132,6 +133,7 @@ func (g *Game) continueRun(r *RunSave) bool {
 	}
 	g.floor, g.endless, g.won = r.Floor, r.Endless, r.Won
 	g.curse = r.Curse
+	g.cheated = r.Cheated
 	g.recalc()
 	g.extraHearts, g.splitters = r.ExtraHearts, r.Splitters
 	g.sel = minI(r.Sel, len(g.loadout)-1)

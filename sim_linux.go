@@ -11,7 +11,9 @@ import (
 	"math"
 	"math/rand"
 	"os"
+	"runtime"
 	"runtime/debug"
+	"runtime/pprof"
 	"sort"
 	"strings"
 	"time"
@@ -409,6 +411,107 @@ func main() {
 		}
 		fmt.Println("events ok, dunkel", g.evDark, "gegner", len(g.enemies))
 		deleteRun(g)
+		return
+	}
+	if os.Getenv("PERF") != "" {
+		resizeFB(640, 360)
+		demoMode = true
+		var ms0, ms1 runtime.MemStats
+		runtime.ReadMemStats(&ms0)
+		f, _ := os.Create("/tmp/cpu.prof")
+		pprof.StartCPUProfile(f)
+		var tu, tr time.Duration
+		frames := 0
+		worst := time.Duration(0)
+		for run := 0; run < 6; run++ {
+			g := newGame()
+			g.newRun()
+			g.floor = []int{3, 7, 11, 14, 17, 22}[run]
+			g.offerDoors()
+			g.pickDoor(0)
+			bot := &simBot{}
+			for k := 0; k < 1800 && g.st == ST_PLAY; k++ {
+				bot.step(g, 1.0/60)
+				t0 := time.Now()
+				g.update(1.0 / 60)
+				t1 := time.Now()
+				g.render()
+				t2 := time.Now()
+				in.endFrame()
+				tu += t1.Sub(t0)
+				tr += t2.Sub(t1)
+				if t2.Sub(t0) > worst {
+					worst = t2.Sub(t0)
+				}
+				frames++
+			}
+		}
+		pprof.StopCPUProfile()
+		runtime.ReadMemStats(&ms1)
+		fmt.Printf("alloc/frame %.1f KB, GCs %d\n", float64(ms1.TotalAlloc-ms0.TotalAlloc)/1024/float64(frames), ms1.NumGC-ms0.NumGC)
+		mf, _ := os.Create("/tmp/mem.prof")
+		pprof.Lookup("allocs").WriteTo(mf, 0)
+		mf.Close()
+		fmt.Printf("frames %d  update %.2fms  render %.2fms  worst %.1fms\n", frames, float64(tu.Microseconds())/1000/float64(frames), float64(tr.Microseconds())/1000/float64(frames), float64(worst.Microseconds())/1000)
+		return
+	}
+	if os.Getenv("LOADTIME") != "" {
+		resizeFB(640, 360)
+		demoMode = true
+		g := newGame()
+		g.newRun()
+		g.endless = true
+		for _, f := range []int{2, 5, 9, 14, 19, 25, 35, 45} {
+			worst := time.Duration(0)
+			for k := 0; k < 4; k++ {
+				g.floor = f - 1
+				g.offerDoors()
+				t0 := time.Now()
+				g.pickDoor(k % len(g.doors))
+				if d := time.Since(t0); d > worst {
+					worst = d
+				}
+			}
+			fmt.Printf("Stufe %d: Laden max %v (Welt %dx%d)\n", f, worst.Round(time.Millisecond), g.w.W, g.w.H)
+		}
+		return
+	}
+	if os.Getenv("DEVTEST") != "" {
+		resizeFB(640, 380)
+		devEnabled = true
+		g := newGame()
+		g.meta.SeenVer = gameVersion
+		g.newRun()
+		g.pickDoor(0)
+		g.update(1.0 / 60)
+		g.dev.open = true
+		g.dev.rar = -1
+		var shots []string
+		for t := 0; t < len(devTabs); t++ {
+			g.dev.tab = t
+			g.render()
+			p := fmt.Sprintf("/tmp/dev%d.png", t)
+			shot(p)
+			shots = append(shots, p)
+		}
+		// use some cheats
+		g.dev.god, g.dev.dmg10 = true, true
+		g.devCheat()
+		g.addBall(ballCatalog[50], true)
+		g.gainArtifact(artCatalog[10])
+		g.spawnEnemy(EN_GOLEM, 6)
+		g.dev.open = false
+		for f := 0; f < 300; f++ {
+			g.update(1.0 / 60)
+			in.endFrame()
+		}
+		fmt.Println("herzen", g.hearts, "/", g.maxHearts, "cheated", g.cheated, "kugeln", len(g.loadout), "artefakte", len(g.arts))
+		g.bossKind = 3
+		g.door = Door{obj: OBJ_BOSS, biome: 0, reward: R_SHARDS, reward2: -1}
+		g.loadLevel()
+		fmt.Println("boss", g.boss != nil, bossDefs[g.boss.kind].name)
+		deleteRun(g)
+		fmt.Println(strings.Join(shots, " "))
 		return
 	}
 	if os.Getenv("UPDCHECK") != "" {

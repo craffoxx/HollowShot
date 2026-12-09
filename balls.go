@@ -249,6 +249,9 @@ func (g *Game) bd(b *Ball) float64 {
 		d *= 1 + 0.06*float64(g.ups["sling"])
 	}
 	d *= g.relicDmgMul(b)
+	if g.dev.dmg10 {
+		d *= 10
+	}
 	if g.dmgBy != nil {
 		g.dmgBy[v] += d
 	}

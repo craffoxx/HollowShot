@@ -35,10 +35,10 @@ func addQuiver() {
 func (g *Game) recalc() {
 	m := g.ups
 	f := func(id string) float64 { return float64(m[id]) }
-	g.mods = Mods{dmg: 1 + 0.05*f("power"), life: 1 + 0.04*f("life"), points: 0.06 * f("start"), maxMult: 4 + 0.15*f("eff"),
+	g.mods = Mods{dmg: 1 + 0.035*f("power"), life: 1 + 0.04*f("life"), points: 0.06 * f("start"), maxMult: 4 + 0.15*f("eff"),
 		multGain: 1 + 0.04*f("gain"), startMult: 1 + 0.05*f("startm"), corr: 1 - 0.04*f("purge"),
 		speed: 1 + 0.03*f("speed"), rate: math.Pow(0.96, f("rate")), sight: 7 + m["torch"],
-		multi: 0.02 * f("multi"), crit: 0.02 * f("crit"), boss: 0.05 * f("boss"), status: 0.06 * f("status"),
+		multi: 0.02 * f("multi"), crit: 0.02 * f("crit"), boss: 0.03 * f("boss"), status: 0.06 * f("status"),
 		expl: 0.2 * f("expl"), chain: 0.03 * f("chain"), ore: 0.06 * f("ore"), split: f("split"),
 		combo: 0.1 * f("combo"), maxBalls: m["balls"], dashMul: 1}
 	for r, n := range g.perm {
@@ -54,7 +54,7 @@ func (g *Game) recalc() {
 	g.recalcRelics()
 	g.applySynergies()
 	g.applyMastery()
-	g.maxHearts = maxi(1, 3+m["heart"]+g.extraHearts+g.mods.hearts)
+	g.maxHearts = maxi(1, 3+minI(m["heart"], 2)+g.extraHearts+g.mods.hearts+g.devHearts)
 	if g.rel(R_SCHICKSALSMASKE) || g.dm(DM_GLASS) {
 		g.maxHearts = 1
 	}

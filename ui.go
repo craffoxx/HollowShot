@@ -197,24 +197,23 @@ func (g *Game) applyLighting(lights []light) {
 			}
 		}
 	}
+	// the bands only ever darken to 50% or 75%: done with bit masks instead
+	// of a float multiply per colour channel
 	for y := 0; y < fbH; y++ {
 		lrow := (y >> 2) * g.lmW
-		for x := 0; x < fbW; x++ {
-			f := g.lm[lrow+(x>>2)] * g.vign[y*fbW+x]
-			// quantize to clean light bands (torch-light rings)
-			q := float32(math.Floor(float64(f*4+0.3))) / 4
-			if q > 1 {
-				q = 1
-			}
-			if q < 0.5 {
-				q = 0.5
-			}
-			if q >= 0.999 {
+		row := fb[y*fbW : y*fbW+fbW]
+		vrow := g.vign[y*fbW : y*fbW+fbW]
+		for x := range row {
+			f := g.lm[lrow+(x>>2)] * vrow[x]
+			if f >= 0.925 {
 				continue
 			}
-			i := y*fbW + x
-			c := fb[i]
-			fb[i] = rgb(int(float32(cr(c))*q), int(float32(cg(c))*q), int(float32(cb(c))*q))
+			c := row[x]
+			if f < 0.675 {
+				row[x] = c >> 1 & 0x7f7f7f
+			} else {
+				row[x] = c>>1&0x7f7f7f + c>>2&0x3f3f3f
+			}
 		}
 	}
 }
@@ -1212,6 +1211,22 @@ func (g *Game) updateMenus(dt float64) {
 }
 
 func (g *Game) render() {
+	if devEnabled && g.dev.open {
+		// the game below stays visible but must not react to clicks
+		saved := in
+		in.l, in.lPress, in.r, in.rPress, in.m, in.wheel = false, false, false, false, false, 0
+		in.mx, in.my = -999, -999
+		in.press = [256]bool{}
+		g.renderMain()
+		in = saved
+		g.renderDev()
+		return
+	}
+	g.renderMain()
+	g.renderDev()
+}
+
+func (g *Game) renderMain() {
 	if g.demo != nil {
 		g.renderDemo()
 		return
@@ -1416,7 +1431,7 @@ var metaCats = []string{"Angriff", "Elemente & Bosse", "Kombo & Punkte", "Überl
 // maxing everything takes several hundred runs (see cost).
 var metaUps = []metaUp{
 	// Angriff
-	{"power", "Wucht", "+5% Schaden für alle Kugeln", 20, 15, 1.18, 0},
+	{"power", "Wucht", "+3,5% Schaden für alle Kugeln", 20, 15, 1.18, 0},
 	{"rate", "Schnellfeuer", "+4% Feuerrate", 10, 25, 1.22, 0},
 	{"crit", "Scharfblick", "+2% Chance auf kritische Treffer (dreifacher Schaden)", 10, 30, 1.25, 0},
 	{"multi", "Doppelschuss", "+2% Chance auf eine Extrakugel pro Schuss", 10, 35, 1.25, 0},
@@ -1428,7 +1443,7 @@ var metaUps = []metaUp{
 	{"status", "Alchemie", "+6% Gift-, Feuer- und Froststärke", 10, 25, 1.22, 1},
 	{"expl", "Sprengkunde", "+0,2 Explosionsradius", 8, 30, 1.25, 1},
 	{"chain", "Blitzableiter", "+3% Chance auf Kettenblitze", 8, 35, 1.25, 1},
-	{"boss", "Bossjäger", "+5% Schaden gegen Bosse", 15, 25, 1.2, 1},
+	{"boss", "Bossjäger", "+3% Schaden gegen Bosse", 15, 25, 1.2, 1},
 	{"bosstime", "Zeitgewinn", "+4 Sekunden im Bosskampf, bevor die Raserei beginnt", 8, 40, 1.3, 1},
 	{"bounty", "Kopfgeld", "+3 Splitter für jeden besiegten Boss", 10, 30, 1.22, 1},
 	// Kombo & Punkte
@@ -1439,9 +1454,9 @@ var metaUps = []metaUp{
 	{"combo", "Langer Atem", "Die Kombo verfällt langsamer", 10, 25, 1.22, 2},
 	{"ore", "Erzkunde", "+6% Wert von Erz und Kristall", 10, 20, 1.2, 2},
 	// Überleben
-	{"heart", "Zähigkeit", "+1 Kernherz", 3, 250, 2.6, 3},
+	{"heart", "Zähigkeit", "+1 Kernherz", 2, 250, 2.6, 3},
 	{"invuln", "Schutzschimmer", "+0,2 s Unverwundbarkeit nach Treffern", 5, 60, 1.35, 3},
-	{"revive", "Zweite Chance", "Einmal pro Run nach dem letzten Herz mit 2 Herzen weiter", 1, 900, 1, 3},
+	{"revive", "Zweite Chance", "Einmal pro Run nach dem letzten Herz mit 1 Herz weiter", 1, 900, 1, 3},
 	{"dash", "Sprinter", "Dein Dash lädt 6% schneller", 8, 25, 1.25, 3},
 	{"move", "Leichtfuß", "+3% Lauf- und Fluggeschwindigkeit", 8, 20, 1.25, 3},
 	{"purge", "Reinheit", "Die Fäulnis wächst 4% langsamer", 10, 25, 1.25, 3},

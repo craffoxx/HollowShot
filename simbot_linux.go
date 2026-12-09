@@ -19,6 +19,11 @@ func simRun(seed int64, maxLv int) runResult {
 	lastSimGame = g
 	g.set.Keys = defaultKeys
 	g.meta.TutDone = true
+	if os.Getenv("FORGEMAX") != "" {
+		for _, u := range metaUps {
+			g.meta.Up[u.id] = u.max
+		}
+	}
 	g.newRun()
 	res := runResult{levelTime: map[string][]float64{}}
 	b := &simBot{}

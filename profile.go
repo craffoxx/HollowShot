@@ -468,18 +468,7 @@ func drawAvatarA(cx, footY, u int, p *Profile, frame int, flip bool, flying bool
 		}
 		return x0 + x*u
 	}
-	body := buildAvatar(p, frame, t)
-	if arms {
-		addArms(body, p, frame)
-	}
-	pk := avatar{}
-	packPixels(pk, p, flying, t)
-	for k, c := range pk {
-		if _, ok := body[k]; !ok {
-			body[k] = c
-		}
-	}
-	a := shadeAvatar(body)
+	a := cachedAvatar(p, frame, flying, t, arms)
 	// outline: dark ring around the shape for readability (drawn first so
 	// the jetpack / wings stay attached to the body)
 	for k := range a {
@@ -493,6 +482,34 @@ func drawAvatarA(cx, footY, u int, p *Profile, frame int, flip bool, flying bool
 	for k, c := range a {
 		fillRect(px(k[0]), y0+k[1]*u, u, u, c)
 	}
+}
+
+// cachedAvatar: building and shading the sprite is costly, so finished
+// sprites are kept per profile, pose and animation step
+var avCache = map[string]avatar{}
+
+func cachedAvatar(p *Profile, frame int, flying bool, t float64, arms bool) avatar {
+	key := fmt.Sprintf("%v|%d|%v|%v|%d|%d|%d", *p, frame, flying, arms, int(math.Round(math.Sin(t*14))), int(t*6)%2, int(t*20)%2)
+	if a, ok := avCache[key]; ok {
+		return a
+	}
+	body := buildAvatar(p, frame, t)
+	if arms {
+		addArms(body, p, frame)
+	}
+	pk := avatar{}
+	packPixels(pk, p, flying, t)
+	for k, c := range pk {
+		if _, ok := body[k]; !ok {
+			body[k] = c
+		}
+	}
+	a := shadeAvatar(body)
+	if len(avCache) > 400 {
+		avCache = map[string]avatar{}
+	}
+	avCache[key] = a
+	return a
 }
 
 // drawPack: jetpack / wings on the back (left of the body when facing right)

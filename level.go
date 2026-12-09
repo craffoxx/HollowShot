@@ -113,7 +113,7 @@ func (g *Game) comboPixelsLeft() int {
 func depthVal(lvl int) float64 { return deepGrowth(1.06, lvl, 61, 0.03) }
 
 // timeLimit for the time-pressure objective
-func timeLimit(lvl int) float64 { return 75 + 0.5*float64(lvl) }
+func timeLimit(lvl int) float64 { return 68 + 0.5*float64(lvl) }
 
 // ---------------- level rewards ----------------
 const (
