@@ -8,6 +8,9 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.20.2-beta", []string{
+		"Kleine Verbesserungen und Feinschliff.",
+	}},
 	{"1.20.1-beta", []string{
 		"Endbildschirm zeigt deinen Platz in der Online-Bestenliste",
 		"  (und deinen Bestwert-Platz, falls der höher liegt).",

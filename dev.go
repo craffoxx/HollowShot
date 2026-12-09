@@ -362,6 +362,17 @@ func (g *Game) renderDev() bool {
 			}
 			g.saveMeta()
 		}
+		if g.devBtn(col(0), cy+72, bw, "Seelen auf 0") {
+			g.meta.Souls = 0
+			g.saveMeta()
+		}
+		if g.devBtn(col(1), cy+72, bw, "Meisterschaft zurücksetzen") {
+			g.meta.Mast = map[string]int{}
+			g.saveMeta()
+			if g.w != nil {
+				g.recalc()
+			}
+		}
 		if g.devBtn(col(2), cy, bw, "Tutorial zurücksetzen") {
 			g.meta.TutDone = false
 			g.saveMeta()
@@ -378,8 +389,8 @@ func (g *Game) renderDev() bool {
 			d.open = false
 			g.startDemo()
 		}
-		drawText(cx, cy+84, fmt.Sprintf("Seelen %d · Runs %d · Siege %d · Rekord %d · Erfolge %d/%d", g.meta.Souls, g.meta.Runs, g.meta.Wins, g.meta.Best, len(g.meta.Ach), len(achList)), cGrey3, 1)
-		drawText(cx, cy+100, "Hinweis: Runs mit Cheats landen nicht in der Online-Bestenliste.", cGrey2, 1)
+		drawText(cx, cy+100, fmt.Sprintf("Seelen %d · Runs %d · Siege %d · Rekord %d · Erfolge %d/%d", g.meta.Souls, g.meta.Runs, g.meta.Wins, g.meta.Best, len(g.meta.Ach), len(achList)), cGrey3, 1)
+		drawText(cx, cy+116, "Hinweis: Runs mit Cheats landen nicht in der Online-Bestenliste.", cGrey2, 1)
 	}
 	return true
 }
