@@ -419,7 +419,9 @@ func (g *Game) carve(x, y, r float64) {
 		for xx := -ri; xx <= ri; xx++ {
 			if float64(xx*xx+yy*yy) <= r*r && w.in(cx+xx, cy+yy) {
 				i := w.idx(cx+xx, cy+yy)
-				if m := w.mat[i]; m != EMPTY && m != BEDROCK {
+				if m := w.mat[i]; m != EMPTY && m != BEDROCK && !mats[m].special && m != CORRUPT {
+					// special cells (nests, switches, chests, targets) are left
+					// alone: removing them silently could make a goal unreachable
 					w.mat[i] = EMPTY
 					w.rev[i] = 1
 					g.paint(i)

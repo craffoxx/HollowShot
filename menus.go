@@ -175,7 +175,7 @@ var tutorialPages = []struct {
 		"Maximum du bist (anfangs x4).",
 	}},
 	{"Multiplikator aufbauen", []string{
-		"- Halte immer möglichst viele der 10 Kugeln gleichzeitig im Feld.",
+		"- Halte immer möglichst viele Kugeln gleichzeitig im Feld (Anzeige unten).",
 		"- Schieße in weiches Gestein (Erde, Moos, Pilze): zerbricht schneller.",
 		"- Flächenschaden: Bomben-, Leeren-, Blitz- und Prismakugeln.",
 		"- Gift und Feuer breiten sich aus und zerstören dauerhaft weiter.",
@@ -284,7 +284,7 @@ func (g *Game) renderBook() {
 			drawTextC(fbW/2, cy+34+i*14, l, cWhite, 1)
 		}
 	case BOOK_PIXELS:
-		perPage := ch / 22
+		perPage := maxi(1, ch/22)
 		pages = (len(matInfo) + perPage - 1) / perPage
 		start := g.bookPage * perPage
 		for i := start; i < len(matInfo) && i < start+perPage; i++ {
@@ -332,8 +332,8 @@ func (g *Game) renderBook() {
 		n := len(ids)
 		drawText(bx+12, cy, fmt.Sprintf("%s  ·  %d von %d gefunden", title, found, n), cWhite, 1)
 		cell := 20
-		cols := (bw - 24) / cell
-		rows := (ch - 16) / cell
+		cols := maxi(1, (bw-24)/cell)
+		rows := maxi(1, (ch-16)/cell)
 		perPage := cols * rows
 		pages = (n + perPage - 1) / perPage
 		start := g.bookPage * perPage

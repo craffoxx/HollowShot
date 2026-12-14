@@ -37,7 +37,7 @@ type Enemy struct {
 func (g *Game) spawnLevelEnemies() {
 	g.enemies, g.enemyT = nil, 0
 	d := g.door
-	if d.obj == OBJ_BOSS || d.obj == OBJ_TUTORIAL || d.obj == OBJ_VAULT || g.floor < 3 {
+	if d.obj == OBJ_BOSS || d.obj == OBJ_TUTORIAL || d.obj == OBJ_VAULT || (g.floor < 3 && !g.cu(2)) { // curse 2: dwellers from stage 1
 		return
 	}
 	if d.obj == OBJ_ARENA {

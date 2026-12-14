@@ -410,6 +410,14 @@ func (g *Game) padUpdate(dt float64) {
 	padPrev = pad
 	pad = padRead()
 	if !pad.ok {
+		if padPrev.ok && g.padOn {
+			// controller unplugged: release everything it was holding
+			for _, a := range []int{ACT_UP, ACT_DOWN, ACT_LEFT, ACT_RIGHT, ACT_DASH} {
+				in.keys[g.set.Keys[a]&0xff] = false
+			}
+			in.l, in.r = false, false
+			g.padOn = false
+		}
 		return
 	}
 	// real mouse movement switches back to mouse mode

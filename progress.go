@@ -168,7 +168,7 @@ func (g *Game) drawAchPop(dt float64) {
 func (g *Game) renderAchPage(bx, cy, bw, ch int, page int, tip func(string, string, uint32)) int {
 	cols := 2
 	rowH := 24
-	perCol := (ch - 12) / rowH
+	perCol := maxi(1, (ch-12)/rowH)
 	per := perCol * cols
 	pages := (len(achList) + per - 1) / per
 	done := 0

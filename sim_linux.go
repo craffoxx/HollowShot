@@ -824,6 +824,32 @@ func main() {
 		shot("/tmp/reso.png")
 		return
 	}
+	if os.Getenv("FIXTEST") != "" {
+		g := newGame()
+		g.meta.TutDone, g.meta.Runs, g.meta.SeenVer, g.meta.Name = true, 5, gameVersion, ""
+		g.newRun()
+		g.floor = 4
+		g.offerDoors()
+		_, err1 := os.Stat(runSavePath())
+		g.startDaily()
+		g.won = true
+		w0 := g.meta.Wins
+		g.endRun()
+		_, err2 := os.Stat(runSavePath())
+		fmt.Println("normaler Run gespeichert:", err1 == nil, "nach Tages-Sieg noch da:", err2 == nil, "Siege unverändert:", g.meta.Wins == w0)
+		g.ups = map[string]int{"balls": 3}
+		g.recalc()
+		fmt.Println("maxBalls mit Kugelvorrat 3:", g.maxBalls())
+		os.WriteFile(savePath(), []byte("{kaputt"), 0644)
+		g2 := newGame()
+		_, err3 := os.Stat(savePath() + ".beschaedigt")
+		fmt.Println("kaputte Datei gesichert:", err3 == nil, "Seelen", g2.meta.Souls)
+		os.WriteFile(savePath(), []byte(`{"profile":{"set":true,"hat":-5,"race":-2},"settings":{"valid":true,"pack":99}}`), 0644)
+		g3 := newGame()
+		g3.render()
+		fmt.Println("negativ bereinigt:", g3.meta.Prof.Hat, g3.meta.Prof.Race, "pack", g3.set.Pack)
+		return
+	}
 	if os.Getenv("STARTSHOT") != "" {
 		resizeFB(640, 380)
 		g := newGame()

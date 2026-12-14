@@ -188,14 +188,14 @@ func wndProc(h, msg, wp, lp uintptr) uintptr {
 	case 0x0100, 0x0104:
 		userInput++
 		k := wp & 0xff
+		if msg == 0x0104 && k == 0x0D { // Alt+Enter: only fullscreen, no Enter action
+			toggleFullscreen()
+			return 0
+		}
 		if !in.keys[k] {
 			in.press[k] = true
 		}
 		in.keys[k] = true
-		if msg == 0x0104 && k == 0x0D { // Alt+Enter
-			toggleFullscreen()
-			return 0
-		}
 	case 0x0101, 0x0105:
 		in.keys[wp&0xff] = false
 	case 0x0102: // WM_CHAR: text input

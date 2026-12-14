@@ -398,6 +398,7 @@ func (g *Game) newRun() {
 }
 
 func (g *Game) loadLevel() {
+	g.hitstop, g.slowmo = 0, 0 // nothing of the last fight carries over
 	d := g.door
 	g.bi = d.biome
 	lvl := g.floor
@@ -1119,8 +1120,8 @@ func (g *Game) corrStep() {
 }
 
 func (g *Game) hurt(msg string) bool {
-	if g.invuln > 0 {
-		return false
+	if g.invuln > 0 || g.st != ST_PLAY || g.objDone {
+		return false // the level is already won (or over): no late hits
 	}
 	if g.relicHurt() {
 		return false
@@ -1255,7 +1256,9 @@ func (g *Game) endRun() {
 		return
 	}
 	g.deathLine = deathQuip(g.lastHurt)
-	deleteRun(g)
+	if !g.daily { // a challenge never touches the stored normal run
+		deleteRun(g)
+	}
 	if g.w != nil && !g.objDone && g.door.obj != OBJ_TUTORIAL {
 		g.path = append(g.path, pathStep{g.door.obj, g.bi, g.lvlT, false})
 	}
@@ -1263,7 +1266,9 @@ func (g *Game) endRun() {
 	souls := g.floor*3 + g.bossKills*15 + g.chests + int(20*math.Log10(1+g.totalScore/1000))
 	if g.won || g.endless {
 		souls += 60
-		g.meta.Wins++
+		if !g.daily { // a daily summit is not a normal win
+			g.meta.Wins++
+		}
 	}
 	if g.endless && g.floor > g.meta.BestE {
 		g.meta.BestE = g.floor
@@ -1339,7 +1344,7 @@ func (g *Game) fireAt(a, power float64) {
 	sl := g.loadout[g.sel]
 	n := 1
 	if g.bon(BON_SALVE) {
-		n = 3
+		n = minI(3, g.maxBalls()-g.rootBalls()) // the salvo respects the ball limit
 	}
 	var fired []*Ball
 	for k := 0; k < n; k++ {
@@ -1349,7 +1354,7 @@ func (g *Game) fireAt(a, power float64) {
 		fired = append(fired, b)
 	}
 	g.shots++
-	if g.mods.multi > 0 && g.rnd() < g.mods.multi {
+	if g.mods.multi > 0 && g.rnd() < g.mods.multi && g.rootBalls() < g.maxBalls() {
 		fired = append(fired, g.spawnBall(sl, g.lx, g.ly, a+0.25))
 	}
 	g.relicFire(sl, a, g.aiming || g.slingNow, fired)

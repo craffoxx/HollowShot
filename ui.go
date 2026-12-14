@@ -1405,7 +1405,7 @@ func (g *Game) updateMenus(dt float64) {
 			}
 		}
 	}
-	if g.pressed(ACT_MUTE) && g.st != ST_SETTINGS {
+	if g.pressed(ACT_MUTE) && g.st != ST_SETTINGS && g.st != ST_PROFILE { // not while typing a name
 		g.toggleMute()
 	}
 	if len(g.floaters) == 0 {
@@ -1811,7 +1811,7 @@ func (g *Game) renderHelp() {
 	txt := []string{
 		"W/A/S/D: Figur in alle Richtungen durch freie Höhlen bewegen. Linksklick schießt zur Maus,",
 		"Rechtsklick halten + ziehen = Schleuder in Gegenrichtung (Links halten = Dauerfeuer).",
-		"Mittelklick: Kamera · Mausrad: Zoom · 1-3, Q/E: Kugel · I/Tab: Inventar · bis zu 10 Kugeln",
+		"Mittelklick: Kamera · Mausrad: Zoom · 1-3, Q/E: Kugel · I/Tab: Inventar",
 		"Jeder zerstörte Pixel bringt Punkte. Viel Zerstörung in kurzer Zeit = höhere KOMBO.",
 		"Zufällige Ziele: Punktejagd, Zeitdruck, Erzrausch, Runenjagd, Schatzsuche,",
 		"Belagerung, Kettenmeister, Ausgang, Goldader, Säuberung. Alle 5 Ebenen ein Boss.",

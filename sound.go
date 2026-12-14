@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 )
 
 // ---------------- save ----------------
@@ -73,7 +74,17 @@ func (g *Game) loadMeta() {
 	g.meta = Meta{Up: map[string]int{}}
 	b, err := os.ReadFile(savePath())
 	if err == nil {
-		json.Unmarshal(b, &g.meta)
+		if json.Unmarshal(b, &g.meta) != nil {
+			// a damaged save is kept aside instead of being overwritten, and the
+			// last good copy (left over from an interrupted save) is tried
+			os.WriteFile(savePath()+".beschaedigt", b, 0644)
+			g.meta = Meta{Up: map[string]int{}}
+			if t, e := os.ReadFile(savePath() + ".tmp"); e == nil {
+				if json.Unmarshal(t, &g.meta) != nil {
+					g.meta = Meta{Up: map[string]int{}}
+				}
+			}
+		}
 	}
 	if g.meta.Up == nil {
 		g.meta.Up = map[string]int{}
@@ -92,10 +103,21 @@ func (g *Game) loadMeta() {
 	}
 	// keys added in later versions are missing in old saves
 	for a := 0; a < NACT; a++ {
-		if g.set.Keys[a] == 0 {
+		if g.set.Keys[a] <= 0 || g.set.Keys[a] > 0xffff {
 			g.set.Keys[a] = defaultKeys[a]
 		}
 	}
+	// values from a hand-edited or damaged file must never crash the game
+	pv := reflect.ValueOf(&g.meta.Prof).Elem()
+	for i := 0; i < pv.NumField(); i++ {
+		if f := pv.Field(i); f.Kind() == reflect.Int && f.Int() < 0 {
+			f.SetInt(0)
+		}
+	}
+	g.meta.CurseMax = clampi(g.meta.CurseMax, 0, len(curses))
+	g.meta.Curse = clampi(g.meta.Curse, 0, g.meta.CurseMax)
+	g.set.Pack = clampi(g.set.Pack, 0, len(packNames)-1)
+	g.meta.Tokens = maxi(0, g.meta.Tokens)
 }
 
 // catalogVersion: bump whenever the ball/artifact catalogs change
@@ -113,7 +135,22 @@ func (g *Game) saveMeta() {
 	}
 	// write to a temp file and rename it: a crash while saving keeps the old file
 	tmp := p + ".tmp"
-	if os.WriteFile(tmp, b, 0644) == nil {
-		os.Rename(tmp, p)
+	f, err := os.Create(tmp)
+	if err != nil {
+		return
+	}
+	_, err = f.Write(b)
+	if err == nil {
+		err = f.Sync() // on disk before the old file is replaced
+	}
+	f.Close()
+	if err != nil {
+		os.Remove(tmp)
+		return
+	}
+	if os.Rename(tmp, p) != nil {
+		// rename can fail on Windows while a scanner holds the file: write directly
+		os.WriteFile(p, b, 0644)
+		os.Remove(tmp)
 	}
 }

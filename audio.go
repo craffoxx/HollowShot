@@ -654,7 +654,11 @@ func (g *Game) updateMusic() {
 		return
 	}
 	id := MUS_TITLE
-	switch g.st {
+	st := g.st
+	if (st == ST_SETTINGS && g.setRet != ST_TITLE) || (st == ST_BOOK && g.bookRet != ST_TITLE) {
+		st = ST_PAUSE // menus opened from a run keep the run's music
+	}
+	switch st {
 	case ST_PLAY, ST_PAUSE, ST_INV, ST_REWARD, ST_SWAP, ST_DOORS:
 		if g.w == nil {
 			break

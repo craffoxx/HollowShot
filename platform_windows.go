@@ -141,9 +141,14 @@ func updApply() {
 	script := "@echo off\r\n" +
 		"cd /d \"" + dir + "\"\r\n" +
 		"copy /y \"" + filepath.Base(exe) + "\" \"Hollowshot_backup.exe\" >nul 2>&1\r\n" + // old version kept for a rollback
+		"set n=0\r\n" +
 		":wait\r\n" +
 		"timeout /t 1 /nobreak >nul\r\n" +
+		"set /a n+=1\r\n" +
+		// after 30 s give up and start the old version instead of nothing
+		"if %n% gtr 30 goto run\r\n" +
 		"move /y \"" + upd.tmp + "\" \"" + filepath.Base(exe) + "\" >nul 2>&1 || goto wait\r\n" +
+		":run\r\n" +
 		"start \"\" \"" + filepath.Base(exe) + "\"\r\n" +
 		"del \"%~f0\"\r\n"
 	if os.WriteFile(bat, []byte(script), 0644) != nil {

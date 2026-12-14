@@ -8,6 +8,23 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.27.1-beta", []string{
+		"Tages-/Wochen-Run löscht deinen normalen Spielstand nicht mehr",
+		"  und zählt nicht mehr als normaler Sieg.",
+		"Salve und Mehrfachschuss halten sich an das Kugel-Limit.",
+		"Kein Treffer mehr, nachdem ein Level schon geschafft ist.",
+		"Zeitlupe nach dem Boss-Tod hängt nicht mehr im nächsten Level.",
+		"Golem-Stampfer zerstören keine Nester, Schalter oder Ziele mehr.",
+		"Speichern noch sicherer; eine beschädigte Speicherdatei wird",
+		"  beiseitegelegt statt überschrieben, fehlerhafte Werte bereinigt.",
+		"Kein Absturz mehr in den Büchern bei sehr kleinem Fenster.",
+		"Update: klappt das Ersetzen nicht, startet die alte Version.",
+		"Controller abziehen lässt keine Tasten mehr hängen.",
+		"Alt+Enter löst nicht mehr zusätzlich Enter aus.",
+		"Einstellungen/Bücher im Run behalten die Level-Musik;",
+		"  M wirkt nicht mehr beim Namen-Tippen.",
+		"Fluch 2 bringt Höhlenbewohner jetzt wirklich ab Stufe 1.",
+	}},
 	{"1.27.0-beta", []string{
 		"Fehler behoben:",
 		"  Seelenschmiede \"Kugelvorrat\" wirkt jetzt wirklich (+1 Kugel).",
