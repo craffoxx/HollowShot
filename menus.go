@@ -61,8 +61,11 @@ func (g *Game) openBook(tab int, ret State) {
 func (g *Game) renderPauseMenu() {
 	blendRect(0, 0, fbW, fbH, cBlack, 0.82)
 	items := []string{"WEITER", "INVENTAR", "TUTORIAL", "PIXEL-LEXIKON", "KUGELBUCH", "ARTEFAKTBUCH", "BESTIARIUM", "EINSTELLUNGEN", "AUFGEBEN"}
+	armed := g.quitArm > 0 && g.ttime-g.quitArm < 3
 	if g.inTutorial() {
 		items[8] = "TUTORIAL VERLASSEN"
+	} else if armed {
+		items[8] = "WIRKLICH AUFGEBEN? (Run endet)"
 	}
 	bw, bh := 250, 34+len(items)*21
 	bx, by := fbW/2-bw/2, fbH/2-bh/2
@@ -93,7 +96,12 @@ func (g *Game) renderPauseMenu() {
 		case 8:
 			if g.inTutorial() {
 				g.endTutorial(false)
+			} else if !armed {
+				g.quitArm = g.ttime // first click only asks
+				playSound(sndPick)
+				return
 			} else {
+				g.quitArm = -10
 				g.endRun()
 			}
 		}

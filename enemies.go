@@ -47,11 +47,14 @@ func (g *Game) spawnLevelEnemies() {
 	}
 	n := minI(g.floor/2+g.floor/4, 14)
 	if g.cu(2) {
-		n = minI(g.floor/2+2, 13)
+		n = maxi(n, minI(g.floor/2+2, 13))
 	}
 	if g.dm(DM_HORDE) {
 		n = minI(g.floor+2, 22)
 	}
+	// bigger caves get more dwellers, so deep levels do not feel empty
+	area := float64(g.w.W*g.w.H) / 7000
+	n = minI(int(math.Round(float64(n)*math.Max(1, math.Min(area, 1.8)))), 26)
 	for k := 0; k < n; k++ {
 		g.spawnEnemy(g.pickEnemyKind(), 25)
 	}

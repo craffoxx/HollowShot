@@ -138,6 +138,7 @@ func (g *Game) addBall(v *BallVar, announce bool) bool {
 				if g.loadout[k].lvl == 5 {
 					g.offerEvolution(k)
 				}
+				g.recalc()
 			}
 			if announce {
 				g.toast(fmt.Sprintf("%s: Stufe %d", v.name, g.loadout[k].lvl), rarInfo[v.rarity].col)
@@ -152,6 +153,7 @@ func (g *Game) addBall(v *BallVar, announce bool) bool {
 		return false
 	}
 	g.loadout = append(g.loadout, Slot{v, 1, false})
+	g.recalc()
 	if announce {
 		g.toast(rarInfo[v.rarity].name+": "+v.name, rarInfo[v.rarity].col)
 	}
@@ -226,6 +228,7 @@ func (g *Game) doSwap(i int) {
 			g.splitters += sellBall(g.loadout[i])
 			g.toast("Ersetzt: "+g.loadout[i].v.name, cGrey3)
 			g.loadout[i] = Slot{v, 1, false}
+			g.recalc() // ball synergies and resonances change
 		}
 	} else if a := g.swapArt; a != nil {
 		if i < 0 {

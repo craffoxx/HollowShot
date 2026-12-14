@@ -542,8 +542,14 @@ func (g *Game) relicLevelStart() {
 }
 
 func (g *Game) relicLevelDone() {
-	if g.rel(R_SCHMIEDEHAMMER) && len(g.loadout) > 0 && g.rnd() < 0.35 {
-		k := g.rndN(len(g.loadout))
+	var up []int
+	for k, sl := range g.loadout {
+		if sl.lvl < 5 {
+			up = append(up, k)
+		}
+	}
+	if g.rel(R_SCHMIEDEHAMMER) && len(up) > 0 && g.rnd() < 0.35 {
+		k := up[g.rndN(len(up))] // only balls below the level cap
 		g.loadout[k].lvl++
 		if g.loadout[k].lvl == 5 {
 			g.offerEvolution(k)
@@ -567,8 +573,14 @@ func (g *Game) relicBossKill() {
 	}
 	if g.rel(R_RUHMESBANNER) {
 		for k := range g.loadout {
-			g.loadout[k].lvl++
+			if g.loadout[k].lvl < 5 {
+				g.loadout[k].lvl++
+				if g.loadout[k].lvl == 5 {
+					g.offerEvolution(k)
+				}
+			}
 		}
+		g.recalc()
 	}
 }
 

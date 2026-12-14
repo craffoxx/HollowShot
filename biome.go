@@ -77,7 +77,7 @@ func decorateBiome(w *World, bi int) {
 			for dy := -r; dy <= r; dy++ {
 				for dx := -r - 1; dx <= r+1; dx++ {
 					x, y := cx+dx, cy+dy
-					if float64(dx*dx)/float64((r+1)*(r+1))+float64(dy*dy)/float64(r*r) <= 1 && w.in(x, y) && w.mat[w.idx(x, y)] != BEDROCK {
+					if float64(dx*dx)/float64((r+1)*(r+1))+float64(dy*dy)/float64(r*r) <= 1 && w.in(x, y) && w.mat[w.idx(x, y)] != BEDROCK && !mats[w.mat[w.idx(x, y)]].special && w.mat[w.idx(x, y)] != CORRUPT {
 						w.set(x, y, LAVA)
 					}
 				}

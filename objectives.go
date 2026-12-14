@@ -140,8 +140,13 @@ func (g *Game) goal2Tick(dt float64) {
 				// tough rock: the drill grinds slowly, help it with your balls
 				g.damage(i, 1.2*w.hpMult)
 				blocked = true
-			default:
+			case m == BEDROCK:
 				blocked = true
+			default:
+				// anything else (bumper mushrooms, specials) would block the drill
+				// forever: it is pushed out of the way
+				w.mat[i] = EMPTY
+				g.paint(i)
 			}
 		}
 		g.drillStuck = blocked

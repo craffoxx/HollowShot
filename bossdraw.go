@@ -624,3 +624,34 @@ func min32(a, b float32) float32 {
 	}
 	return b
 }
+
+// drawDarkThreats: in a dark level the dangers stay visible - glowing eyes
+// of cave dwellers, embers on falling rocks, sparks on dart traps
+func (g *Game) drawDarkThreats() {
+	if !(g.door.mod == MOD_DARK || g.evDark > 0) || g.st != ST_PLAY {
+		return
+	}
+	s := int(math.Max(1, g.zoom*0.25))
+	for _, e := range g.enemies {
+		if e.dead {
+			continue
+		}
+		x, y := g.w2s(e.x, e.y)
+		fillRect(int(x)-2*s, int(y)-s, s, s, 0xff3030)
+		fillRect(int(x)+s, int(y)-s, s, s, 0xff3030)
+	}
+	for _, f := range g.falls {
+		x, y := g.w2s(f.x, f.y)
+		fillRect(int(x)-s, int(y)-s, 2*s, 2*s, 0xffa040)
+	}
+	for _, t := range g.traps {
+		x, y := g.w2s(float64(t.x)+0.5, float64(t.y)+0.5)
+		if int(g.time*3+float64(t.x))%2 == 0 {
+			fillRect(int(x)-s/2, int(y)-s/2, s, s, 0xffd060)
+		}
+	}
+	for _, p := range g.projs {
+		x, y := g.w2s(p.x, p.y)
+		fillRect(int(x)-s, int(y)-s, 2*s, 2*s, 0xff6060)
+	}
+}

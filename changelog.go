@@ -8,6 +8,33 @@ var changelog = []struct {
 	ver   string
 	lines []string
 }{
+	{"1.27.0-beta", []string{
+		"Fehler behoben:",
+		"  Seelenschmiede \"Kugelvorrat\" wirkt jetzt wirklich (+1 Kugel).",
+		"  Tages- und Wochen-Runs enden nach Stufe 20 als Sieg.",
+		"  \"Spielstand löschen\" löscht auch den laufenden Run.",
+		"  Speichern ist absturzsicher (kein Fortschrittsverlust mehr).",
+		"  Senkblei-Bohrer fällt wirklich nach unten.",
+		"  Bohrmaschine bleibt nicht mehr an Sprungpilzen hängen.",
+		"  Lava und Fluchzellen überdecken keine Fäulnisnester mehr.",
+		"  Tutorial: übernimmt keine Tages-Regeln mehr, Tod führt",
+		"  ins Menü, der Übungsboss zählt nicht fürs Bestiarium.",
+		"  Blitze, Strahlen und Splitter treffen auch Höhlenbewohner.",
+		"  Weiterspielen behält dieselben Türen und die Phönixfeder.",
+		"  Kugel-Synergien wirken sofort nach Kauf oder Tausch.",
+		"  Schleuder klemmt nicht mehr, wenn man außerhalb loslässt.",
+		"Updates werden per Prüfsumme geprüft, die alte Version bleibt",
+		"  als Hollowshot_backup.exe erhalten.",
+		"M schaltet Sounds und Musik zusammen stumm und merkt es sich.",
+		"Aufgeben fragt einmal nach.",
+		"Mehr als 8 Herzen: Anzeige als Zahl.",
+		"Händler bietet keine Kugeln an, die bei dir schon Stufe 5 sind.",
+		"Schmiedehammer und Ruhmesbanner überschreiten Stufe 5 nicht mehr.",
+		"Finsternis: Gegner-Augen, Steinschlag, Fallen und Geschosse",
+		"  bleiben sichtbar.",
+		"Größere Höhlen haben mehr Bewohner.",
+		"Schnellerer Start: der Song wird erst geladen, wenn er läuft.",
+	}},
 	{"1.26.1-beta", []string{
 		"Mehr Details an der Figur: Augen mit Weiß und Pupille,",
 		"  Augenbrauen, Lächeln, Nase, Ohr, glänzende Haarsträhnen,",

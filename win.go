@@ -155,22 +155,26 @@ func wndProc(h, msg, wp, lp uintptr) uintptr {
 		pSetCapture.Call(h)
 	case 0x0202:
 		in.l = false
-		if !in.m {
+		if !in.m && !in.r {
 			pReleaseCapture.Call()
 		}
 	case 0x0204:
 		userInput++
 		setMouse(lp)
 		in.r, in.rPress = true, true
+		pSetCapture.Call(h) // the slingshot is released even outside the window
 	case 0x0205:
 		in.r = false
+		if !in.l && !in.m {
+			pReleaseCapture.Call()
+		}
 	case 0x0207:
 		setMouse(lp)
 		in.m, in.mPress = true, true
 		pSetCapture.Call(h)
 	case 0x0208:
 		in.m = false
-		if !in.l {
+		if !in.l && !in.r {
 			pReleaseCapture.Call()
 		}
 	case 0x020A:
@@ -200,6 +204,8 @@ func wndProc(h, msg, wp, lp uintptr) uintptr {
 		}
 	case 0x0008: // WM_KILLFOCUS
 		in.keys = [256]bool{}
+		in.l, in.r, in.m = false, false, false
+	case 0x0215: // WM_CAPTURECHANGED: another window took the mouse
 		in.l, in.r, in.m = false, false, false
 	}
 	r, _, _ := pDefWindowProcW.Call(h, msg, wp, lp)
@@ -311,7 +317,6 @@ func main() {
 	pTimeBeginPeriod.Call(1)
 	updCheck()
 	initSounds()
-	decodeSong()
 	loadCustomMusic()
 	go prewarmMusic()
 	steamInit()

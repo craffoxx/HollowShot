@@ -419,6 +419,17 @@ func (g *Game) solid(x, y float64) (bool, int) {
 func (g *Game) updateBall(b *Ball, dt float64) {
 	if b.ck != CK_NONE {
 		g.updateChild(b, dt)
+		// child pieces (shards, sparks, bolts) hurt cave dwellers too
+		b.enemyCD -= dt
+		if !b.dead && b.enemyCD <= 0 {
+			for _, e := range g.enemies {
+				if !e.dead && math.Hypot(b.x-e.x, b.y-e.y) < e.r+0.5 {
+					g.damageEnemy(e, b.cd)
+					b.enemyCD = 0.2
+					break
+				}
+			}
+		}
 		return
 	}
 	b.age += dt

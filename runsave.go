@@ -45,6 +45,8 @@ type RunSave struct {
 	PendBonus   int             `json:"pendBonus"`
 	ShopDone    bool            `json:"shopDone"`
 	Revived     bool            `json:"revived"`
+	Doors       [][7]int        `json:"doors"`   // obj, biome, reward, reward2, elite, mod, dyn
+	Phoenix     bool            `json:"phoenix"` // phoenix feather used this act
 }
 
 func runSavePath() string { return filepath.Join(filepath.Dir(savePath()), "run.json") }
@@ -80,6 +82,14 @@ func (g *Game) saveRun() {
 	for k := range g.bossSeen {
 		r.BossSeen = append(r.BossSeen, k)
 	}
+	for _, d := range g.doors {
+		el := 0
+		if d.elite {
+			el = 1
+		}
+		r.Doors = append(r.Doors, [7]int{d.obj, d.biome, d.reward, d.reward2, el, d.mod, d.dyn})
+	}
+	r.Phoenix = g.rs.phoenix
 	b, err := json.Marshal(r)
 	if err != nil {
 		return
@@ -172,6 +182,17 @@ func (g *Game) continueRun(r *RunSave) bool {
 	}
 	g.recalc()
 	g.hearts = minI(maxi(1, r.Hearts), g.maxHearts)
+	g.rs.phoenix = r.Phoenix
 	g.offerDoors()
+	// the same doors as when the run was saved: no rerolling by reloading
+	if len(r.Doors) > 0 {
+		g.doors = nil
+		for _, d := range r.Doors {
+			if d[0] >= 0 && d[0] < NOBJ {
+				g.doors = append(g.doors, Door{obj: d[0], biome: d[1], reward: d[2], reward2: d[3], elite: d[4] == 1, mod: d[5], dyn: d[6]})
+			}
+		}
+	}
+	g.saveRun()
 	return true
 }

@@ -56,11 +56,17 @@ func (g *Game) openShop(after func()) {
 func (g *Game) rollOffers() {
 	g.offers = nil
 	used := map[int]bool{}
-	for k := 0; k < 3; k++ {
+	for _, sl := range g.loadout {
+		if sl.lvl >= 5 {
+			used[sl.v.id] = true // a maxed ball would be bought for nothing
+		}
+	}
+	for k, tries := 0, 0; k < 3 && tries < 20; tries++ {
 		v := randomBallOf(rollRarity(g.luck()))
 		if used[v.id] {
 			continue
 		}
+		k++
 		used[v.id] = true
 		g.offers = append(g.offers, Offer{ball: v, price: g.shopPrice(ballPrice[v.rarity])})
 	}

@@ -140,6 +140,7 @@ func updApply() {
 	bat := filepath.Join(os.TempDir(), "hollowshot_update.bat")
 	script := "@echo off\r\n" +
 		"cd /d \"" + dir + "\"\r\n" +
+		"copy /y \"" + filepath.Base(exe) + "\" \"Hollowshot_backup.exe\" >nul 2>&1\r\n" + // old version kept for a rollback
 		":wait\r\n" +
 		"timeout /t 1 /nobreak >nul\r\n" +
 		"move /y \"" + upd.tmp + "\" \"" + filepath.Base(exe) + "\" >nul 2>&1 || goto wait\r\n" +

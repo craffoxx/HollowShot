@@ -521,6 +521,7 @@ func (g *Game) renderPlay() {
 		}
 	}
 	g.drawDarkness()
+	g.drawDarkThreats()
 	if g.hurtFlash > 0 && int(g.time*20)%2 == 0 {
 		rectLine(0, 0, fbW, fbH, cRedL)
 		rectLine(1, 1, fbW-2, fbH-2, cRedL)
@@ -748,12 +749,18 @@ func (g *Game) renderHUD() {
 	rx := fbW - 144
 	drawText(rx, 9, g.stageName(), cWhite, 1)
 	drawText(rx, 20, clip(b.name, 136), b.accent, 1)
-	for k := 0; k < g.maxHearts && k < 8; k++ {
-		s := sprHeart
-		if k >= g.hearts {
-			s = sprHeartE
+	if g.maxHearts <= 8 {
+		for k := 0; k < g.maxHearts; k++ {
+			s := sprHeart
+			if k >= g.hearts {
+				s = sprHeartE
+			}
+			drawSprite(rx+k*9, 32, s, 1, 0)
 		}
-		drawSprite(rx+k*9, 32, s, 1, 0)
+	} else {
+		// many hearts: one heart with a counter
+		drawSprite(rx, 32, sprHeart, 1, 0)
+		drawText(rx+11, 33, fmt.Sprintf("%d / %d", g.hearts, g.maxHearts), cRedL, 1)
 	}
 	sp := fmt.Sprint(g.splitters)
 	drawText(fbW-12-textW(sp, 1), 33, sp, cPink, 1)
@@ -1399,7 +1406,7 @@ func (g *Game) updateMenus(dt float64) {
 		}
 	}
 	if g.pressed(ACT_MUTE) && g.st != ST_SETTINGS {
-		muted = !muted
+		g.toggleMute()
 	}
 	if len(g.floaters) == 0 {
 		for k := 0; k < 16; k++ {

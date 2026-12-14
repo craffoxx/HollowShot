@@ -94,7 +94,8 @@ type Tutorial struct {
 }
 
 func (g *Game) startTutorial() {
-	g.noRunSave = true // keep a stored run untouched
+	g.noRunSave = true                                 // keep a stored run untouched
+	g.daily, g.weekly, g.endless = false, false, false // never inherit a challenge
 	g.newRun()
 	g.noRunSave = false
 	// the tutorial always starts with just the basic ball and no artifacts

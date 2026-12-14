@@ -46,6 +46,8 @@ type Settings struct {
 	Hints      bool      `json:"hints"`
 	Keys       [NACT]int `json:"keys"`
 	Valid      bool      `json:"valid"`
+	Muted      bool      `json:"muted"`
+	MusicOff   bool      `json:"musicOff"`
 }
 
 func defaultSettings() *Settings {
@@ -245,11 +247,15 @@ func (g *Game) renderSettings() {
 		on := !muted
 		if g.toggle(cx, yy, &on) {
 			muted = !on
+			s.Muted = muted
+			changed = true
 		}
 		yy = row("Musik an")
 		mon := !musicOff
 		if g.toggle(cx, yy, &mon) {
 			musicOff = !mon
+			s.MusicOff = musicOff
+			changed = true
 		}
 		if len(customMusic) > 0 {
 			drawText(lx, y+4, fmt.Sprintf("%d eigene WAV-Datei(en) im Ordner 'musik' gefunden - sie ersetzen die Level-Musik.", len(customMusic)), cGrey3, 1)
@@ -396,6 +402,7 @@ func (g *Game) deleteSave() {
 	g.meta = Meta{Up: map[string]int{}, Set: set}
 	g.set = set
 	g.saveMeta()
+	deleteRun(g) // a stored run must not survive the wipe
 	g.initFound()
 	g.delStep = 0
 	g.tut = nil
@@ -404,4 +411,17 @@ func (g *Game) deleteSave() {
 	g.st = ST_TITLE
 	g.toast("Spielstand gelöscht", cRedL)
 	playSound(sndBoom)
+}
+
+// toggleMute (M): everything off, or everything back on; remembered
+func (g *Game) toggleMute() {
+	off := !(muted && musicOff)
+	muted, musicOff = off, off
+	g.set.Muted, g.set.MusicOff = off, off
+	g.saveMeta()
+	if off {
+		g.toast("Ton aus (M)", cGrey3)
+	} else {
+		g.toast("Ton an (M)", cGrey3)
+	}
 }

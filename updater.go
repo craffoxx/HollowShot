@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,7 +17,7 @@ import (
 // newest release; if its tag is newer than gameVersion the title screen
 // offers the update, downloads the new exe next to the old one and swaps it.
 const (
-	gameVersion = "1.26.1-beta"
+	gameVersion = "1.27.0-beta"
 	updRepo     = "craffoxx/HollowShot" // "owner/repo" - empty = updates disabled
 )
 
@@ -275,7 +277,38 @@ func updFetch(url, tmp string) string {
 	if string(head) != "MZ" {
 		return "Download ist keine gültige Exe"
 	}
+	// checksum published next to the exe: a damaged or foreign file is refused
+	if want := updWantSum(); want != "" && strings.Contains(url, "raw.githubusercontent") {
+		f, err := os.Open(tmp)
+		if err != nil {
+			return "Datei blockiert (Virenscanner?)"
+		}
+		h := sha256.New()
+		io.Copy(h, f)
+		f.Close()
+		if hex.EncodeToString(h.Sum(nil)) != want {
+			return "Prüfsumme falsch - Download beschädigt"
+		}
+	}
 	return ""
+}
+
+// updWantSum: SHA-256 of the new exe from the repository ("" if unknown)
+func updWantSum() string {
+	resp, err := httpc.Get("https://raw.githubusercontent.com/" + updRepo + "/main/Hollowshot.exe.sha256")
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return ""
+	}
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 200))
+	f := strings.Fields(string(b))
+	if len(f) == 0 || len(f[0]) != 64 {
+		return ""
+	}
+	return strings.ToLower(f[0])
 }
 
 // updModal: the update question on start, then progress / error / restart.

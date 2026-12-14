@@ -355,12 +355,14 @@ func (g *Game) killBoss() {
 	}
 	b.dead = true
 	g.hitStop(0.15)
-	g.stat("boss", 1)
-	g.recordBossKill(b.kind)
-	if g.meta.Stat["arch"]&(1<<b.arch) == 0 {
-		g.meta.Stat["arch"] |= 1 << b.arch
+	if g.tut == nil && !g.cheated { // the practice boss does not count
+		g.stat("boss", 1)
+		g.recordBossKill(b.kind)
+		if g.meta.Stat["arch"]&(1<<b.arch) == 0 {
+			g.meta.Stat["arch"] |= 1 << b.arch
+		}
+		g.checkAch(EV_BOSS)
 	}
-	g.checkAch(EV_BOSS)
 	g.slowmo = 1.2
 	d := bossDefs[b.kind]
 	g.explode(b.x, b.y, b.r+3, 0, d.col)

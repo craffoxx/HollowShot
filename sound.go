@@ -82,6 +82,7 @@ func (g *Game) loadMeta() {
 		g.meta.Set = defaultSettings()
 	}
 	g.set = g.meta.Set
+	muted, musicOff = g.set.Muted, g.set.MusicOff
 	if g.set.MusV < 1 { // biome music is new: switch it on once
 		g.set.LevelSong, g.set.MusV = false, 1
 	}
@@ -106,6 +107,13 @@ func (g *Game) saveMeta() {
 	}
 	p := savePath()
 	os.MkdirAll(filepath.Dir(p), 0755)
-	b, _ := json.MarshalIndent(g.meta, "", "  ")
-	os.WriteFile(p, b, 0644)
+	b, err := json.MarshalIndent(g.meta, "", "  ")
+	if err != nil {
+		return
+	}
+	// write to a temp file and rename it: a crash while saving keeps the old file
+	tmp := p + ".tmp"
+	if os.WriteFile(tmp, b, 0644) == nil {
+		os.Rename(tmp, p)
+	}
 }

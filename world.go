@@ -415,7 +415,7 @@ func genWorld(bi, lvl, W, H, obj int, elite bool) *World {
 		for k := 0; k < int(5*area)+lvl/2; k++ {
 			x := 3 + rand.Intn(W-6)
 			y := int(float64(H)*0.2) + rand.Intn(int(float64(H)*0.78))
-			if far(x, y, 10) {
+			if m := w.mat[w.idx(x, y)]; far(x, y, 10) && !mats[m].special && m != CORRUPT {
 				w.set(x, y, CURSE)
 			}
 		}

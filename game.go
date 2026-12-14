@@ -186,6 +186,7 @@ type Game struct {
 	hitstopNext       float64
 	boomsFrame        int
 	slot              slotState
+	quitArm           float64
 	bossDmgAcc        float64
 	bossDmgT          float64
 	floats            []floatText
@@ -309,7 +310,7 @@ func newGame() *Game {
 const jumpRange = 20
 
 func (g *Game) maxBalls() int {
-	n := 10
+	n := 10 + g.mods.maxBalls // Seelenschmiede "Kugelvorrat"
 	if g.dev.rapid {
 		n = 60
 	}
@@ -600,15 +601,20 @@ func (g *Game) levelComplete() {
 	if sp := 3 + int(g.mods.split); sp > 0 {
 		g.splitters += sp
 	}
+	dailyWin := g.daily && g.won // daily/weekly runs end at the summit
 	if len(sets) == 0 {
-		g.afterLevel()
+		if dailyWin {
+			g.endRun()
+		} else {
+			g.afterLevel()
+		}
 		return
 	}
 	for k, cs := range sets {
 		var after func()
 		if k == len(sets)-1 {
 			after = g.afterLevel
-			if finalChoice {
+			if finalChoice || dailyWin {
 				after = func() {
 					if g.won {
 						g.endRun()
@@ -1243,6 +1249,11 @@ func (g *Game) skipCards() {
 }
 
 func (g *Game) endRun() {
+	if g.tut != nil {
+		// dying or giving up in the tutorial: back to the menu, nothing counts
+		g.endTutorial(false)
+		return
+	}
 	g.deathLine = deathQuip(g.lastHurt)
 	deleteRun(g)
 	if g.w != nil && !g.objDone && g.door.obj != OBJ_TUTORIAL {
@@ -1416,7 +1427,7 @@ func (g *Game) updatePlay(dt float64) {
 		g.sel = ((g.sel+d)%n + n) % n
 	}
 	if g.pressed(ACT_MUTE) {
-		muted = !muted
+		g.toggleMute()
 	}
 	if g.pressed(ACT_CENTER) {
 		g.camX, g.camY = g.lx, g.ly

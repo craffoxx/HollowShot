@@ -163,6 +163,17 @@ func (g *Game) lineDmg(x, y, dx, dy, ln, d float64, c uint32) (float64, float64)
 			break
 		}
 	}
+	// enemies on the ray are hit too
+	sl := math.Hypot(ex-x, ey-y)
+	for _, e := range g.enemies {
+		if e.dead {
+			continue
+		}
+		t := math.Max(0, math.Min(sl, (e.x-x)*dx+(e.y-y)*dy))
+		if math.Hypot(x+dx*t-e.x, y+dy*t-e.y) < e.r+0.6 {
+			g.damageEnemy(e, d)
+		}
+	}
 	if len(g.lines) < 200 {
 		g.lines = append(g.lines, LineFx{pts: []float64{x, y, ex, ey}, c: c, c2: cWhite, w: 2, life: 0.18, max: 0.18})
 	}
@@ -306,6 +317,7 @@ func (g *Game) newMove(b *Ball, s float64) bool {
 		}
 		return true
 	case B_SENKBLEI:
+		b.vy = math.Min(b.vy+25*s, 40) // the plumb bob really falls
 		if b.vy > 0 {
 			w := g.w
 			nx, ny := b.x+b.vx*s*0.3, b.y+b.vy*s
